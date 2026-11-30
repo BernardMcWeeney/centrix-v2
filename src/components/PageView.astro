@@ -1,0 +1,128 @@
+---
+import { getEditMeta } from "emdash";
+import { Image, PortableText } from "emdash/ui";
+import { Icon } from "astro-iconset/components";
+import type { ContentEntry } from "emdash";
+import type { Page } from "../../emdash-env";
+import Base from "../layouts/Base.astro";
+import ContactForm from "./ContactForm.astro";
+import PortableHeading from "./PortableHeading.astro";
+import PortableTable from "./PortableTable.astro";
+import ServiceDirectory from "./ServiceDirectory.astro";
+import ServiceRelated from "./ServiceRelated.astro";
+import { caseStudyCover } from "../config/media";
+import { getServiceGroups, practiceFor, serviceGroups } from "../config/services";
+import { formatDate, seoFor } from "../utils/page";
+import { breadcrumbsFor, type Collection } from "../utils/routes";
+import "../styles/services.css";
+
+interface Props {
+  entry: ContentEntry<Page>;
+  collection: Collection;
+  path: string;
+  prefix?: string;
+  archivePage?: number;
+  displayDate?: string | null;
+  preview?: boolean;
+}
+
+const { entry, collection, path, prefix = "", archivePage = 1, displayDate, preview } = Astro.props;
+const { data, edit } = entry;
+const cover = collection === "case_studies" ? caseStudyCover(path, data.cover) : data.cover;
+const origin = (Astro.site ?? Astro.url).origin;
+const seo = seoFor(entry, origin, path);
+const archive = path === "/news/" || archivePage > 1 || path === "/case-studies/";
+const contact = path === "/contact/";
+const directory = path === "/services/";
+const defaultPractice = practiceFor(serviceGroups, path);
+const groups = directory || defaultPractice || prefix.startsWith("services") ? await getServiceGroups() : [];
+const practice = practiceFor(groups, path) ?? defaultPractice;
+const legal = ["/privacy/", "/terms/", "/data-protection/", "/cookies/", "/security-reporting/"].includes(path);
+const title = archivePage > 1 ? `Centrix Insights & News – Page ${archivePage} | Centrix` : seo.title;
+const breadcrumbTitle = archivePage > 1 ? `Page ${archivePage}` : directory ? "Services" : data.title;
+const crumbs = breadcrumbsFor(prefix, breadcrumbTitle, path);
+if (practice && !prefix) {
+  crumbs.splice(1, 0, { label: "Services", url: "/services/" });
+  if (path !== practice.href) crumbs.splice(2, 0, { label: practice.label, url: practice.href });
+}
+const date = formatDate(displayDate);
+const showBody = data.body?.length || getEditMeta(data.body);
+const portableComponents = {
+  block: { h2: PortableHeading, h3: PortableHeading, h4: PortableHeading },
+  type: { centrixTable: PortableTable },
+};
+---
+
+<Base
+  {title}
+  description={seo.description}
+  canonical={archivePage > 1 ? new URL(path, origin).href : seo.canonical}
+  image={seo.ogImage}
+  robots={preview ? "noindex, nofollow" : seo.robots ?? "index, follow, max-image-preview:large"}
+  content={{ collection, id: data.id, slug: entry.id }}
+  {crumbs}
+  date={displayDate}
+  service={prefix.startsWith("services") || !!practice}
+>
+  <header class:list={["page-masthead", (directory || practice) && "page-masthead--service"]} data-practice={practice?.id}>
+    <div class="shell">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <ol>
+          {crumbs.map((crumb, i) => (
+            <li>{i === crumbs.length - 1 ? <span aria-current="page">{crumb.label}</span> : <a href={crumb.url}>{crumb.label}</a>}</li>
+          ))}
+        </ol>
+      </nav>
+      <div class="masthead-copy">
+        {data.eyebrow && <p class="eyebrow" {...edit.eyebrow}>{data.eyebrow}</p>}
+        <h1 {...edit.title}>{data.title}</h1>
+        {data.summary && <p class="page-summary" {...edit.summary}>{data.summary}</p>}
+        {date && <time class="page-date" datetime={displayDate ?? undefined}>{date}</time>}
+        {practice && <a href="/contact/" class="button button--primary">Discuss your project <Icon name="ph:arrow-right" aria-hidden="true" /></a>}
+      </div>
+    </div>
+  </header>
+
+  <div class="shell page-content">
+    {contact && <ContactForm />}
+    {directory && <ServiceDirectory {groups} />}
+    {cover && !archive && (
+      <figure class="entry-cover" {...edit.cover}>
+        <Image image={cover} width={1200} height={675} sizes="(min-width: 980px) 880px, 100vw" />
+      </figure>
+    )}
+    {showBody && directory && (
+      <details class="directory-note" open={preview || !!Astro.locals.user}>
+        <summary>More about our services <Icon name="ph:caret-down" aria-hidden="true" /></summary>
+        <div class="reading prose">
+          <PortableText value={data.body} components={portableComponents} />
+        </div>
+      </details>
+    )}
+    {showBody && !directory && !practice && (
+      <div class="reading prose">
+        <PortableText value={data.body} components={portableComponents} />
+      </div>
+    )}
+    {practice && (
+      <div class="service-content">
+        {showBody && (
+          <div class="prose">
+            <PortableText value={data.body} components={portableComponents} />
+          </div>
+        )}
+        <ServiceRelated group={practice} {path} />
+      </div>
+    )}
+    <slot />
+  </div>
+
+  {!contact && !legal && (
+    <section class="content-cta">
+      <div class="shell">
+        <h2>Discuss your project with Centrix</h2>
+        <a class="button button--primary" href="/contact/">Book a consultation</a>
+      </div>
+    </section>
+  )}
+</Base>

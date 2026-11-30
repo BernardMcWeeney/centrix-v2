@@ -1,0 +1,23 @@
+---
+import { Icon } from "astro-iconset/components";
+import type { ServiceGroup } from "../config/services";
+
+interface Props { group: ServiceGroup; path: string }
+const { group, path } = Astro.props;
+const specialist = group.specialist.some((service) => service.href === path);
+const services = specialist ? [...group.specialist, ...group.featured] : [...group.featured, ...group.specialist];
+const related = services.filter((service) => service.href !== path).slice(0, 5);
+---
+
+<aside class="service-related" data-practice={group.id} aria-labelledby="related-services">
+  <div class="service-related-card">
+    <span class="practice-icon"><Icon name={group.icon} aria-hidden="true" /></span>
+    <h2 id="related-services">{group.label}</h2>
+    <ul>
+      {related.map(({ href, label, target }) => (
+        <li><a {href} {target} rel={target === "_blank" ? "noopener noreferrer" : undefined}>{label}</a></li>
+      ))}
+    </ul>
+    <a class="text-link" href={`/services/#catalogue-${group.id}`}>Explore related services <Icon name="ph:arrow-right" aria-hidden="true" /></a>
+  </div>
+</aside>

@@ -1,0 +1,19 @@
+---
+import { sanitizeHref } from "emdash";
+import type { PageSectionsCentrixCtaBlock } from "../../../emdash-env";
+
+const { value } = Astro.props as { value: PageSectionsCentrixCtaBlock };
+const href = sanitizeHref(value.link_url);
+---
+
+<section class="section cta-section">
+  <div class="shell">
+    <div class="cta-panel">
+      <div>
+        <h2>{value.headline}</h2>
+        {value.intro && <p>{value.intro}</p>}
+      </div>
+      {href && value.link_label && <a class="button button--light" href={href}>{value.link_label}</a>}
+    </div>
+  </div>
+</section>

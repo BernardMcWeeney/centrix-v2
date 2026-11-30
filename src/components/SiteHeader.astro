@@ -1,0 +1,104 @@
+---
+import { Icon } from "astro-iconset/components";
+import { sanitizeHref } from "emdash";
+import type { MenuItem } from "emdash";
+import { getServiceGroups, practiceFor } from "../config/services";
+import ServiceMenu from "./ServiceMenu.astro";
+
+interface Props {
+  siteName: string;
+  siteLogo: string;
+  currentPath: string;
+  items?: MenuItem[];
+}
+
+type NavItem = Pick<MenuItem, "label" | "url" | "cssClasses" | "target" | "titleAttr">;
+const { siteName, siteLogo, currentPath, items } = Astro.props;
+const groups = await getServiceGroups();
+const practice = practiceFor(groups, currentPath);
+const defaultItems: NavItem[] = [
+  { label: "Services", url: "/services/" },
+  { label: "Case studies", url: "/case-studies/" },
+  { label: "Insights", url: "/news/" },
+  { label: "About", url: "/about/" },
+  { label: "Talk to Centrix", url: "/contact/", cssClasses: "button" },
+];
+const navItems = items ?? defaultItems;
+const pathFor = (item: NavItem) => item.url.replace(/\/?$/, "/");
+const isButton = (item: NavItem) => item.cssClasses?.split(/\s+/).includes("button");
+const services = navItems.find((item) => pathFor(item) === "/services/");
+const cta = navItems.find(isButton);
+const contact = { href: sanitizeHref(cta?.url) || "/contact/", label: cta?.label || "Talk to Centrix" };
+const nav = navItems.filter((item) => item !== services && !isButton(item));
+const shortcuts = groups
+  .filter((group) => !nav.some((item) => pathFor(item) === group.href))
+  .map(({ navLabel, href }) => ({ label: navLabel, url: href } satisfies NavItem));
+const links: NavItem[] = [...shortcuts, ...nav];
+---
+
+<header class="site-header" data-site-header>
+  <div class="shell nav-shell">
+    <a class="brand" href="/" aria-label={`${siteName} home`}>
+      <img src={siteLogo} height="38" width="38" alt="" />
+      <span>{siteName}</span>
+    </a>
+    <nav class="desktop-nav" aria-label="Main navigation">
+      <details class="services-disclosure" data-nav-disclosure data-top-menu>
+        <summary class:list={["nav-link", (practice || currentPath === "/services/") && "nav-link--active"]}>
+          {services?.label || "Services"} <Icon name="ph:caret-down" aria-hidden="true" />
+        </summary>
+        <ServiceMenu {groups} {currentPath} {contact} />
+      </details>
+      {links.map((item) => (
+        <a class="nav-link" href={sanitizeHref(item.url)} target={item.target} title={item.titleAttr} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} aria-current={currentPath === pathFor(item) ? "page" : undefined}>{item.label}</a>
+      ))}
+    </nav>
+    <div class="nav-actions">
+      {Astro.locals.user && <a class="admin-link" href="/_emdash/admin">Admin</a>}
+      <a class="button button--nav" href={contact.href} target={cta?.target} rel={cta?.target === "_blank" ? "noopener noreferrer" : undefined}>{contact.label}</a>
+      <details class="mobile-nav" data-nav-disclosure data-top-menu>
+        <summary aria-label="Site menu">
+          <Icon name="ph:list" class="menu-open" aria-hidden="true" />
+          <Icon name="ph:x" class="menu-close" aria-hidden="true" />
+        </summary>
+        <nav class="mobile-panel" aria-label="Mobile navigation">
+          <details class="services-disclosure" data-nav-disclosure>
+            <summary class="nav-link">{services?.label || "Services"} <Icon name="ph:caret-down" aria-hidden="true" /></summary>
+            <ServiceMenu {groups} {currentPath} {contact} mobile />
+          </details>
+          {links.map((item) => (
+            <a class="nav-link" href={sanitizeHref(item.url)} target={item.target} title={item.titleAttr} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} aria-current={currentPath === pathFor(item) ? "page" : undefined}>{item.label}</a>
+          ))}
+          <a class="nav-link" href={contact.href} aria-current={currentPath === contact.href ? "page" : undefined}>{contact.label}</a>
+          {Astro.locals.user && <a class="nav-link" href="/_emdash/admin">Admin</a>}
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>
+
+<script>
+  const header = document.querySelector("[data-site-header]");
+  if (header) {
+    const topMenus = header.querySelectorAll<HTMLDetailsElement>("[data-top-menu]");
+
+    const closeOutside = (event: Event) => {
+      if (!(event.target instanceof Node)) return;
+      for (const menu of topMenus) {
+        if (menu.open && !menu.contains(event.target)) menu.open = false;
+      }
+    };
+    document.addEventListener("click", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      const focused = document.activeElement?.closest<HTMLDetailsElement>("[data-nav-disclosure][open]");
+      const menu = focused ?? Array.from(topMenus).find((item) => item.open && item.getClientRects().length);
+      if (!menu) return;
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector<HTMLElement>(":scope > summary")?.focus();
+    });
+  }
+</script>

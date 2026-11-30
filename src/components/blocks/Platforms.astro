@@ -1,0 +1,17 @@
+---
+import { Image } from "emdash/ui";
+import type { PageSectionsCentrixPlatformsBlock } from "../../../emdash-env";
+
+const { value } = Astro.props as { value: PageSectionsCentrixPlatformsBlock };
+---
+
+<section class="platforms" aria-label={value.headline || "Technology platforms"}>
+  <div class="shell platforms-inner">
+    {value.headline && <h2>{value.headline}</h2>}
+    <ul>
+      {value.platforms?.map(({ name, logo }) => (
+        <li>{logo && <Image image={logo} alt="" width={22} height={22} />}<span>{name}</span></li>
+      ))}
+    </ul>
+  </div>
+</section>

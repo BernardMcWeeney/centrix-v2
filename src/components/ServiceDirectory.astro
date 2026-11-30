@@ -1,0 +1,103 @@
+---
+import { Icon } from "astro-iconset/components";
+import type { ServiceGroup } from "../config/services";
+
+interface Props { groups: ServiceGroup[] }
+const { groups } = Astro.props;
+---
+
+<div class="service-directory" data-service-directory>
+  <div class="directory-tools">
+    <div class="directory-search" data-directory-search hidden>
+      <label for="service-search">Find a service</label>
+      <div class="directory-field">
+        <Icon name="ph:magnifying-glass" aria-hidden="true" />
+        <input type="search" id="service-search" placeholder="Search Wi-Fi, Intune, NIS2…" autocomplete="off" />
+        <button type="button" data-directory-clear hidden>Clear</button>
+      </div>
+    </div>
+    <nav class="directory-jumps" aria-label="Service categories">
+      {groups.map((group) => (
+        <a href={`#catalogue-${group.id}`} data-directory-jump={group.id} data-practice={group.id}>
+          <Icon name={group.icon} aria-hidden="true" /> {group.label}
+        </a>
+      ))}
+    </nav>
+  </div>
+  <p class="directory-status" role="status" data-directory-status></p>
+  {groups.map((group) => (
+    <section class="directory-group" id={`catalogue-${group.id}`} data-directory-group={group.id} data-practice={group.id} aria-labelledby={`directory-heading-${group.id}`}>
+      <header>
+        <span class="practice-icon"><Icon name={group.icon} aria-hidden="true" /></span>
+        <h2 id={`directory-heading-${group.id}`}>{group.label}</h2>
+        <p>{group.description}</p>
+        <a class="text-link" href={group.href}>Practice overview <Icon name="ph:arrow-right" aria-hidden="true" /></a>
+      </header>
+      <ul class="directory-list">
+        {[...group.featured, ...group.specialist].map((service) => (
+          <li data-directory-item={`${service.label} ${service.description ?? ""} ${group.label}`}>
+            <a href={service.href} target={service.target} rel={service.target === "_blank" ? "noopener noreferrer" : undefined}>
+              <span class="directory-item-copy">
+                <strong>{service.label}</strong>
+                {service.description && <span>{service.description}</span>}
+              </span>
+              <Icon name="ph:arrow-right" aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</div>
+
+<script>
+  const directory = document.querySelector<HTMLElement>("[data-service-directory]");
+  const search = directory?.querySelector<HTMLElement>("[data-directory-search]");
+  const input = search?.querySelector<HTMLInputElement>("input");
+  const clear = search?.querySelector<HTMLButtonElement>("[data-directory-clear]");
+  const status = directory?.querySelector<HTMLElement>("[data-directory-status]");
+
+  if (directory && search && input && clear && status) {
+    const normalise = (value: string) =>
+      value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")
+        .replace(/\bwi[\s\p{Dash_Punctuation}]*fi\b/gu, "wifi")
+        .replace(/[^a-z0-9]+/g, " ").trim();
+    const sections = Array.from(directory.querySelectorAll<HTMLElement>("[data-directory-group]")).map((section) => ({
+      section,
+      jump: directory.querySelector<HTMLElement>(`[data-directory-jump="${section.dataset.directoryGroup}"]`),
+      items: Array.from(section.querySelectorAll<HTMLElement>("[data-directory-item]")).map((item) => ({
+        item,
+        text: normalise(item.dataset.directoryItem ?? ""),
+      })),
+    }));
+    const filter = () => {
+      const words = normalise(input.value).split(" ").filter(Boolean);
+      let total = 0;
+      for (const { section, jump, items } of sections) {
+        let matches = 0;
+        for (const { item, text } of items) {
+          const matchesQuery = words.every((word) => text.includes(word));
+          item.hidden = !matchesQuery;
+          if (matchesQuery) matches++;
+        }
+        section.hidden = matches === 0;
+        if (jump) jump.hidden = section.hidden;
+        total += matches;
+      }
+      clear.hidden = !input.value;
+      status.textContent = words.length
+        ? total === 0 ? "No services match your search." : `${total} ${total === 1 ? "service" : "services"} found`
+        : "";
+    };
+    search.hidden = false;
+    input.addEventListener("input", filter);
+    input.addEventListener("search", filter);
+    clear.addEventListener("click", () => {
+      input.value = "";
+      filter();
+      input.focus();
+    });
+    window.addEventListener("pageshow", filter);
+    filter();
+  }
+</script>

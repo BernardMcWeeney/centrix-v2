@@ -1,0 +1,62 @@
+---
+import { getEmDashEntry, sanitizeHref } from "emdash";
+import { Icon } from "astro-iconset/components";
+import HeroImage from "../components/HeroImage.astro";
+import Base from "../layouts/Base.astro";
+import MarketingBlocks from "../components/MarketingBlocks.astro";
+import { assessmentLinks } from "../config/services";
+import { seoFor } from "../utils/page";
+import "../styles/home.css";
+
+const { entry, error, isPreview } = await getEmDashEntry("pages", "home");
+const origin = (Astro.site ?? Astro.url).origin;
+if (!entry && error && !import.meta.env.DEV) console.error("Centrix home query:", error.message);
+const seo = entry && seoFor(entry, origin, "/");
+const shareImage = seo?.ogImage && seo.ogImage !== new URL("/images/centrix-social.jpg", origin).href
+  ? seo.ogImage
+  : new URL("/images/centrix-home-social.jpg", origin).href;
+const data = entry?.data;
+const edit = entry?.edit;
+const title = seo?.title || "Cybersecurity & Enterprise IT in Ireland | Centrix";
+const description = seo?.description || "Centrix provides cybersecurity consultancy, Microsoft 365 security, UniFi networking and enterprise IT services across Ireland.";
+const primary = sanitizeHref(data?.primary_url ?? "/contact/");
+const secondary = sanitizeHref(data?.secondary_url ?? "/#services");
+---
+
+<Base {title} {description} canonical={seo?.canonical} image={shareImage} robots={isPreview || !entry ? "noindex, nofollow" : seo?.robots ?? "index, follow, max-image-preview:large"}
+  content={entry ? { collection: "pages", id: entry.data.id, slug: entry.id } : undefined}>
+  <section class="home-hero">
+    <div class="hero-media" {...edit?.cover}>
+      <HeroImage image={data?.cover} />
+    </div>
+    <div class="shell hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow" {...edit?.eyebrow}>{data?.eyebrow || "Irish cybersecurity & enterprise IT"}</p>
+        <h1>
+          <span {...edit?.title}>{data?.title || "Cybersecurity."}</span>
+          <span class="hero-emphasis" {...edit?.hero_emphasis}>{data?.hero_emphasis ?? "IT that holds up."}</span>
+        </h1>
+        <p class="hero-intro" {...edit?.summary}>{data?.summary || "Centrix helps organisations across Ireland secure their systems, modernise Microsoft 365 and build networks they can rely on."}</p>
+        <div class="hero-actions">
+          {primary && <a class="button button--primary" href={primary}><span {...edit?.primary_label}>{data?.primary_label || "Book a consultation"}</span><Icon name="ph:arrow-right" aria-hidden="true" /></a>}
+          {secondary && <a class="button button--dark-outline" href={entry ? secondary : "/services/"} {...edit?.secondary_label}>{data?.secondary_label || "Explore services"}</a>}
+        </div>
+      </div>
+      <aside class="hero-assessments" aria-label="Technical assessments">
+        <h2>Start with an assessment</h2>
+        <ul>
+          {assessmentLinks.map(({ label, href, icon }) => (
+            <li>
+              <a {href}>
+                <Icon name={icon} aria-hidden="true" />
+                <span>{label}</span>
+                <Icon name="ph:arrow-right" aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </div>
+  </section>
+  {data && <div {...edit?.sections}><MarketingBlocks value={data.sections} /></div>}
+</Base>

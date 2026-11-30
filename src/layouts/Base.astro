@@ -1,0 +1,138 @@
+---
+import { Font } from "astro:assets";
+import { getMenu, getSiteSettings, sanitizeHref } from "emdash";
+import { createPublicPageContext, safeJsonLdSerialize } from "emdash/page";
+import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
+import { Icon } from "astro-iconset/components";
+import SiteHeader from "../components/SiteHeader.astro";
+import "../styles/site.css";
+import "../styles/navigation.css";
+
+interface Props {
+  title: string;
+  description?: string | null;
+  canonical?: string | null;
+  image?: string | null;
+  robots?: string | null;
+  content?: { collection: string; id: string; slug: string };
+  crumbs?: Array<{ label: string; url: string }>;
+  date?: string | null;
+  service?: boolean;
+}
+
+const { title, description, canonical, image, robots, content, crumbs = [], date, service } = Astro.props;
+const siteUrl = (Astro.site ?? Astro.url).origin;
+const pagePath = Astro.url.pathname;
+const currentPath = pagePath.replace(/\/?$/, "/");
+const [settings, primary, product, company, support] = await Promise.all([
+  getSiteSettings(),
+  getMenu("primary"),
+  getMenu("footer_product"),
+  getMenu("footer_company"),
+  getMenu("footer_support"),
+]);
+
+const siteName = settings.title || "Centrix";
+const siteLogo = settings.logo?.url || "/logos/centrix-mark.png";
+const columns = [product, company, support].filter((menu) => menu?.items.length);
+const policies = [
+  ["Privacy", "/privacy/"], ["Terms", "/terms/"], ["Data protection", "/data-protection/"], ["Cookies", "/cookies/"],
+];
+const page = createPublicPageContext({
+  Astro,
+  kind: content ? "content" : "custom",
+  content,
+  title,
+  pageTitle: title,
+  description,
+  canonical: canonical ?? (robots ? undefined : new URL(currentPath, siteUrl).href),
+  image,
+  seo: { robots },
+  pageType: content?.collection === "articles" ? "article" : "website",
+  articleMeta: date ? { publishedTime: date, author: siteName } : undefined,
+  siteName,
+  siteUrl,
+  breadcrumbs: crumbs.map(({ label, url }) => ({ name: label, url: new URL(url, siteUrl).href })),
+});
+const structuredData = [];
+if (currentPath === "/") structuredData.push({
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": `${siteUrl}/#organization`,
+  name: siteName,
+  url: siteUrl,
+  logo: new URL(siteLogo, siteUrl).href,
+  email: "hello@centrix.ie",
+  address: { "@type": "PostalAddress", addressLocality: "Duleek", addressRegion: "County Meath", addressCountry: "IE" },
+});
+if (crumbs.length > 1) structuredData.push({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: crumbs.map(({ label, url }, index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    name: label,
+    item: new URL(url, siteUrl).href,
+  })),
+});
+if (service) structuredData.push({
+  "@context": "https://schema.org",
+  "@type": "Service",
+  name: crumbs.at(-1)?.label ?? title,
+  description,
+  url: page.canonical,
+  provider: { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: siteName },
+  areaServed: { "@type": "Country", name: "Ireland" },
+});
+---
+
+<!doctype html>
+<html lang="en-IE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="theme-color" content="#0a1427" />
+    <meta property="og:locale" content="en_IE" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" />
+    <link rel="icon" href="/favicon-16.png" sizes="16x16" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="alternate" type="application/rss+xml" title="Centrix Insights" href="/rss.xml" />
+    <Font cssVariable="--font-inter" preload />
+    <EmDashHead {page} />
+    {structuredData.map((data) => <script type="application/ld+json" set:html={safeJsonLdSerialize(data)} is:inline />)}
+  </head>
+  <body>
+    <EmDashBodyStart {page} />
+    <a class="skip-link" href="#main">Skip to content</a>
+    <SiteHeader {siteName} {siteLogo} {currentPath} items={primary?.items} />
+
+    <main id="main" tabindex="-1"><slot /></main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <div class="footer-main">
+          <div class="footer-brand">
+            <a class="brand" href="/" aria-label={`${siteName} home`}>
+              <img src={siteLogo} height="34" width="34" alt="" />
+              <span>{siteName}</span>
+            </a>
+            <p>{settings.tagline || "Cybersecurity and enterprise IT for Irish businesses"}</p>
+            <p class="footer-location"><Icon name="ph:map-pin" aria-hidden="true" /> Duleek, Co. Meath, Ireland</p>
+          </div>
+          {columns.map((menu) => menu && (
+            <nav aria-label={menu.label}>
+              <h2>{menu.label}</h2>
+              {menu.items.map((item) => <a href={sanitizeHref(item.url)}>{item.label}</a>)}
+            </nav>
+          ))}
+        </div>
+        <div class="footer-end">
+          <small>© {new Date().getFullYear()} {siteName}</small>
+          <nav aria-label="Policies">{policies.map(([label, href]) => <a {href}>{label}</a>)}</nav>
+        </div>
+      </div>
+    </footer>
+    <EmDashBodyEnd {page} />
+  </body>
+</html>

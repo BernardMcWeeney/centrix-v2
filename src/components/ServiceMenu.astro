@@ -1,0 +1,55 @@
+---
+import { Icon } from "astro-iconset/components";
+import type { getServiceGroups } from "../config/services";
+
+interface Props {
+  groups: Awaited<ReturnType<typeof getServiceGroups>>;
+  currentPath: string;
+  contact: { href: string; label: string };
+  mobile?: boolean;
+}
+
+const { groups, currentPath, contact, mobile = false } = Astro.props;
+const Group = mobile ? "details" : "section";
+---
+
+<div class="mega-panel">
+  <div class="mega-grid">
+    {groups.map((group) => (
+      <Group class="mega-group" data-practice={group.id} aria-label={group.label} data-nav-disclosure={mobile ? "" : undefined} name={mobile ? "centrix-mobile-practice" : undefined}>
+        {mobile ? (
+          <summary class="mega-heading">
+            <span class="practice-icon"><Icon name={group.icon} aria-hidden="true" /></span>
+            <span>{group.label}</span>
+            <Icon name="ph:caret-down" aria-hidden="true" />
+          </summary>
+        ) : (
+          <a class="mega-heading" href={group.href} aria-current={currentPath === group.href ? "page" : undefined}>
+            <span class="practice-icon"><Icon name={group.icon} aria-hidden="true" /></span>
+            <span>{group.label}</span>
+          </a>
+        )}
+        <ul>
+          {mobile && <li><a class="mega-overview" href={group.href} aria-current={currentPath === group.href ? "page" : undefined}>{group.navLabel} overview</a></li>}
+          {group.featured.map((item) => (
+            <li><a href={item.href} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} aria-current={currentPath === item.href ? "page" : undefined}>{item.label}</a></li>
+          ))}
+        </ul>
+        {!!group.specialist.length && (
+          <details class="mega-specialist" data-nav-disclosure>
+            <summary>More {group.navLabel === "Microsoft" ? group.navLabel : group.navLabel.toLowerCase()} services <Icon name="ph:caret-down" aria-hidden="true" /></summary>
+            <ul>
+              {group.specialist.map((item) => (
+                <li><a href={item.href} target={item.target} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} aria-current={currentPath === item.href ? "page" : undefined}>{item.label}</a></li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </Group>
+    ))}
+  </div>
+  <div class="mega-footer">
+    <a class="text-link" href="/services/" aria-current={currentPath === "/services/" ? "page" : undefined}>View all services <Icon name="ph:arrow-right" aria-hidden="true" /></a>
+    <a class="button button--primary" href={contact.href}>{contact.label}</a>
+  </div>
+</div>

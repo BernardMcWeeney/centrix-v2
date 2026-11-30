@@ -1,0 +1,72 @@
+---
+import { getEmDashCollection, sanitizeHref } from "emdash";
+import { Image } from "emdash/ui";
+import { Icon } from "astro-iconset/components";
+import type { PageSectionsCentrixLinksBlock } from "../../../emdash-env";
+import { caseStudyCover } from "../../config/media";
+import { getServiceGroups } from "../../config/services";
+import { contentPath } from "../../utils/routes";
+
+const { value } = Astro.props as { value: PageSectionsCentrixLinksBlock };
+const icons = {
+  shield: "ph:shield-check", cloud: "ph:cloud", network: "ph:share-network",
+  sparkle: "ph:sparkle", file: "ph:file-text", case: "ph:briefcase",
+} as const;
+const href = sanitizeHref(value.link_url);
+const services = value.variant !== "stories";
+const groups = services ? await getServiceGroups() : [];
+const stories = services ? undefined : await getEmDashCollection("case_studies", { status: "published" });
+const storyCovers = new Map(stories?.entries.map((entry) => [contentPath("case-studies", entry.id), entry.data.cover]));
+---
+
+<section class:list={["section", services ? "services-section" : "stories-section"]} id={value.anchor || undefined}>
+  <div class="shell">
+    <header class="section-header">
+      <div>
+        {value.eyebrow && <p class="eyebrow">{value.eyebrow}</p>}
+        <h2>{value.headline}</h2>
+        {value.intro && <p class="section-intro">{value.intro}</p>}
+      </div>
+      {href && value.link_label && <a class="button button--outline" href={href}>{value.link_label} <Icon name="ph:arrow-right" aria-hidden="true" /></a>}
+    </header>
+    <div class={services ? "practice-grid" : "story-grid"}>
+      {value.items?.map((card) => {
+        const cardHref = sanitizeHref(card.link);
+        const group = groups.find((practice) => practice.href === cardHref);
+        const cover = cardHref ? caseStudyCover(cardHref, storyCovers.get(cardHref)) : undefined;
+
+        return services ? (
+          <article class="practice-card" data-practice={group?.id}>
+            <span class="practice-icon"><Icon name={group?.icon ?? icons[card.icon ?? "file"]} aria-hidden="true" /></span>
+            <div class="practice-card-content">
+              <h3>{cardHref ? <a href={cardHref}>{card.title}<Icon name="ph:arrow-right" aria-hidden="true" /></a> : card.title}</h3>
+              {card.description && <p>{card.description}</p>}
+              {!!group?.featured.length && (
+                <ul>
+                  {group.featured.slice(0, 3).map(({ label, href, target }) => (
+                    <li><a {href} {target} rel={target === "_blank" ? "noopener noreferrer" : undefined}>{label}</a></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </article>
+        ) : (
+          <article class="story-card">
+            <div class="story-cover">
+              {cover ? (
+                <Image image={cover} alt="" width={720} height={405} sizes="(min-width: 850px) 32vw, (min-width: 640px) 45vw, 100vw" />
+              ) : (
+                <Icon name={icons[card.icon ?? "case"]} aria-hidden="true" />
+              )}
+            </div>
+            <div class="story-copy">
+              <h3>{cardHref ? <a href={cardHref}>{card.title}</a> : card.title}</h3>
+              {card.description && <p>{card.description}</p>}
+              {cardHref && <span class="text-link" aria-hidden="true">Read case study <Icon name="ph:arrow-right" /></span>}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</section>

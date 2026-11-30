@@ -1,0 +1,10 @@
+---
+import type { BlockProps } from "astro-portabletext/types";
+
+const { node } = Astro.props as BlockProps;
+const style = node.style;
+const Tag = style === "h3" ? "h3" : style === "h4" ? "h4" : "h2";
+const anchor = "anchor" in node && typeof node.anchor === "string" ? node.anchor : undefined;
+---
+
+<Tag id={anchor}><slot /></Tag>

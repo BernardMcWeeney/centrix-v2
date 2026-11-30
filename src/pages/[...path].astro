@@ -1,0 +1,44 @@
+---
+import { decodeSlug, getEmDashCollection, getEmDashEntry } from "emdash";
+import EntryListing from "../components/EntryListing.astro";
+import PageView from "../components/PageView.astro";
+import { collectionsByPrefix, contentPath, pageSize } from "../utils/routes";
+
+const raw = Astro.params.path?.replace(/\/$/, "") ?? "";
+if (raw === "blog" || raw === "news/page/1") return Astro.redirect(`/news/${Astro.url.search}`, 301);
+const archiveMatch = /^news\/page\/([2-9]\d*|1\d+)$/.exec(raw);
+const archivePage = archiveMatch ? Number(archiveMatch[1]) : 1;
+if (!Number.isSafeInteger(archivePage) || archivePage > 100_000) return Astro.rewrite("/404");
+const entryPath = archivePage > 1 ? "news" : raw;
+const segments = entryPath.split("/");
+const slug = decodeSlug(segments.pop());
+const prefix = segments.join("/");
+const collection = Object.hasOwn(collectionsByPrefix, prefix)
+  ? collectionsByPrefix[prefix as keyof typeof collectionsByPrefix]
+  : undefined;
+
+if (!slug || !collection) return Astro.rewrite("/404");
+const { entry, isPreview } = await getEmDashEntry(collection, slug);
+if (!entry) return Astro.rewrite("/404");
+
+const path = archivePage > 1 ? `/news/page/${archivePage}/` : contentPath(prefix, entry.id);
+if (Astro.url.pathname !== path && !isPreview) {
+  return Astro.redirect(`${path}${Astro.url.search}`, 301);
+}
+
+const news = entryPath === "news";
+const cases = entryPath === "case-studies";
+const listing = news
+  ? await getEmDashCollection("articles", { status: "published", limit: pageSize, offset: (archivePage - 1) * pageSize, orderBy: { display_date: "desc", title: "asc" } })
+  : cases
+    ? await getEmDashCollection("case_studies", { status: "published", orderBy: { title: "asc" } })
+    : null;
+if (listing?.error) throw listing.error;
+if (archivePage > 1 && !listing?.entries.length) return Astro.rewrite("/404");
+
+const displayDate = "display_date" in entry.data ? entry.data.display_date : undefined;
+---
+
+<PageView {entry} {collection} {path} prefix={archivePage > 1 ? "news" : prefix} {archivePage} {displayDate} preview={isPreview}>
+  {listing && <EntryListing entries={listing.entries} type={news ? "news" : "case-studies"} number={archivePage} hasMore={listing.hasMore} />}
+</PageView>

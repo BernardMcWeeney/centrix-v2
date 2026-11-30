@@ -1,0 +1,38 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "centrix-v2",
+	"account_id": "990cd3c99eee0081b454bbcc43d23a9d",
+	"main": "./src/worker.ts",
+	"workers_dev": true,
+	"preview_urls": false,
+	"vars": { "EMDASH_SITE_URL": "https://centrix-v2.greenberry.workers.dev" },
+	"compatibility_date": "2026-11-27",
+	"compatibility_flags": ["nodejs_compat"],
+	"send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["cms@centrix.ie"] }],
+	"ratelimits": [{ "name": "CONTACT_RATE_LIMIT", "namespace_id": "769840215", "simple": { "limit": 6, "period": 60 } }],
+	"kv_namespaces": [{ "binding": "SESSION", "id": "2e15f63d6eb2460793798126683cc36b" }],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "centrix-v2",
+			"database_id": "6257322f-b113-4102-ad96-0523c397f38a",
+		},
+	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA",
+			"bucket_name": "centrix-v2-media",
+		},
+	],
+	// Co-editing rooms, one Durable Object per entry being edited
+	"durable_objects": {
+		"bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }],
+	},
+	"exports": {
+		"EmDashRoom": { "type": "durable-object", "storage": "sqlite" },
+	},
+	// General maintenance cron trigger
+	"triggers": {
+		"crons": ["* * * * *"],
+	},
+}

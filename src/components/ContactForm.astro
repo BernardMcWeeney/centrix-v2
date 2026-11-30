@@ -1,0 +1,76 @@
+---
+import { actions, isInputError } from "astro:actions";
+import { Icon } from "astro-iconset/components";
+import { centrixInbox, enquiryServices } from "../config/email.mjs";
+
+const result = Astro.getActionResult(actions.sendEnquiry);
+const sent = !!result && !result.error;
+const failure = isInputError(result?.error) ? "Check your details and try again." : result?.error?.message;
+---
+
+<div class="contact-grid">
+  <section class="contact-form" aria-labelledby="contact-heading">
+    <h2 id="contact-heading">Tell us about your project</h2>
+    <form id="centrix-contact" method="POST" action={actions.sendEnquiry} hidden={sent}>
+      <div class="contact-fields">
+        <label>Name <input name="name" autocomplete="name" maxlength="100" required /></label>
+        <label>Work email <input name="email" type="email" autocomplete="email" maxlength="200" required /></label>
+        <label>Organisation <input name="organisation" autocomplete="organization" maxlength="120" /></label>
+        <label>What can we help with?
+          <select name="service">
+            {enquiryServices.map((service) => <option>{service}</option>)}
+          </select>
+        </label>
+        <label class="span-columns">Project details
+          <textarea name="message" maxlength="1200" required placeholder="Tell us about the issue, your sites or users, and any deadlines."></textarea>
+        </label>
+      </div>
+      <button class="button button--primary" type="submit">Send enquiry</button>
+    </form>
+    <p id="contact-status" role="status" tabindex="-1" hidden={!result}>
+      {sent ? "Thanks. Your enquiry has been sent." : failure}
+    </p>
+  </section>
+
+  <aside class="contact-aside">
+    <span class="card-icon"><Icon name="ph:envelope" aria-hidden="true" /></span>
+    <h2>Email Centrix</h2>
+    <a href={`mailto:${centrixInbox}`}>{centrixInbox}</a>
+    <p>Based in Duleek, County Meath. Working with organisations across Ireland.</p>
+    <a href="/privacy/">Privacy notice</a>
+  </aside>
+</div>
+
+<script>
+  import { actions, isInputError } from "astro:actions";
+
+  const form = document.querySelector<HTMLFormElement>("#centrix-contact");
+  const status = document.querySelector<HTMLElement>("#contact-status");
+  const button = form?.querySelector<HTMLButtonElement>("button[type=submit]");
+
+  if (form && status && button) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+
+      button.disabled = true;
+      status.hidden = false;
+      status.textContent = "Sending your enquiry…";
+
+      try {
+        const { error } = await actions.sendEnquiry(new FormData(form));
+        if (error) {
+          status.textContent = isInputError(error) ? "Check your details and try again." : error.message;
+        } else {
+          form.hidden = true;
+          status.textContent = "Thanks. Your enquiry has been sent.";
+        }
+      } catch {
+        status.textContent = "We couldn’t send your enquiry. Please try again or email Centrix directly.";
+      } finally {
+        button.disabled = false;
+        status.focus();
+      }
+    });
+  }
+</script>
