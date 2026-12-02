@@ -1,0 +1,47 @@
+---
+import { Icon } from "astro-iconset/components";
+import { assessments, flagshipAssessments, formattedAssessmentFee, assessmentQuoteNote, assessmentTaxLabel, customAssessmentLabel } from "../config/assessments";
+import "../styles/assessments.css";
+
+interface Props { featured?: boolean }
+const { featured = false } = Astro.props;
+const offers = featured ? flagshipAssessments : assessments;
+const tone = (id: string, icon: string) => icon === "ph:share-network" ? "networking"
+  : id === "azure" || id === "copilot" ? "ai" : "microsoft";
+---
+
+<section aria-labelledby="assessment-offers-title" class:list={["assessment-offers", featured && "section"]}>
+  <div class:list={[featured && "shell"]}>
+    <header class="assessment-section-head">
+      <div>
+        <p class="eyebrow">Centrix Assessments</p>
+        <h2 id="assessment-offers-title">{featured ? "Find the gaps in your IT." : "Choose what you want to review."}</h2>
+        {featured ? (
+          <p class="assessment-price-note">Benchmark your systems against an agreed baseline and find out what to fix first.</p>
+        ) : (
+          <p class="assessment-price-note">
+            Standard assessments are <strong>{formattedAssessmentFee} {assessmentTaxLabel}</strong>. Complete business technology audits are quoted individually.
+          </p>
+        )}
+      </div>
+      {featured && <a class="text-link" href="/audits/">View all assessments</a>}
+    </header>
+    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {offers.map(({ id, href, title, icon, category, description, pricing }) => (
+        <article class="assessment-card relative flex flex-col items-start" data-practice={tone(id, icon)}>
+          <div class="assessment-card-top flex w-full items-center justify-between gap-3">
+            <span class="assessment-icon"><Icon name={icon} aria-hidden="true" /></span>
+            <p class="assessment-card-fee">{pricing === "custom" ? customAssessmentLabel : formattedAssessmentFee}</p>
+          </div>
+          <p class="assessment-category">{category}</p>
+          <h3><a {href}>{title}</a></h3>
+          <p class="assessment-card-description">{description}</p>
+        </article>
+      ))}
+    </div>
+    <p class="assessment-price-note">
+      {featured && <span>{assessmentQuoteNote}</span>}
+      <a class="text-link" href="/contact/?service=audits&amp;intent=quote">Discuss your scope</a>
+    </p>
+  </div>
+</section>

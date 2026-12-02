@@ -1,5 +1,6 @@
 ---
 import { decodeSlug, getEmDashCollection, getEmDashEntry } from "emdash";
+import { exampleCaseSlugs, featuredCases } from "../config/focus";
 import EntryListing from "../components/EntryListing.astro";
 import PageView from "../components/PageView.astro";
 import { collectionsByPrefix, contentPath, pageSize } from "../utils/routes";
@@ -36,9 +37,14 @@ const listing = news
 if (listing?.error) throw listing.error;
 if (archivePage > 1 && !listing?.entries.length) return Astro.rewrite("/404");
 
+const ordering = new Map<string, number>(featuredCases.map(({ slug }, index) => [slug, index]));
+const rank = (slug: string) => ordering.get(slug) ?? featuredCases.length;
+const visibleEntries = cases && listing?.entries.some((item) => ordering.has(item.id))
+  ? listing.entries.filter((item) => !exampleCaseSlugs.has(item.id)).sort((a, b) => rank(a.id) - rank(b.id))
+  : listing?.entries;
 const displayDate = "display_date" in entry.data ? entry.data.display_date : undefined;
 ---
 
 <PageView {entry} {collection} {path} prefix={archivePage > 1 ? "news" : prefix} {archivePage} {displayDate} preview={isPreview}>
-  {listing && <EntryListing entries={listing.entries} type={news ? "news" : "case-studies"} number={archivePage} hasMore={listing.hasMore} />}
+  {listing && visibleEntries && <EntryListing entries={visibleEntries} type={news ? "news" : "case-studies"} number={archivePage} hasMore={listing.hasMore} />}
 </PageView>

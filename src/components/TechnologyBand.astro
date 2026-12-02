@@ -1,0 +1,20 @@
+---
+const technologies = [
+  ["Microsoft", "/logos/microsoft.svg"],
+  ["UniFi", "/logos/ubiquiti.svg"],
+  ["Cloudflare", "/logos/cloudflare.svg"],
+  ["Google", "/logos/google.png"],
+  ["Anthropic", "/logos/claude.svg"],
+];
+---
+
+<section class="technology-band" aria-labelledby="technology-title">
+  <div class="shell technology-inner flex flex-wrap items-center justify-between">
+    <h2 id="technology-title">Technology we work with</h2>
+    <ul class="flex flex-wrap items-center">
+      {technologies.map(([name, src]) => (
+        <li class="flex items-center gap-2"><img {src} alt="" width="24" height="24" decoding="async" /><span>{name}</span></li>
+      ))}
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,30 @@
+---
+import { Icon } from "astro-iconset/components";
+import { assessmentContact, assessmentQuoteNote, customAssessmentLabel, customAssessmentNote, formattedAssessmentFee, reportDeliverables, type assessmentFor } from "../config/assessments";
+import "../styles/assessments.css";
+
+interface Props { assessment: NonNullable<ReturnType<typeof assessmentFor>> }
+const { assessment } = Astro.props;
+const custom = assessment.pricing === "custom";
+---
+
+<section class="assessment-scope grid gap-6" aria-labelledby="scope-heading">
+  <div>
+    <h2 id="scope-heading">What this assessment covers</h2>
+    <ul class="assessment-list">
+      {assessment.scope.map((item) => <li><Icon name="ph:check-circle" aria-hidden="true" />{item}</li>)}
+    </ul>
+    <h3>What you receive</h3>
+    <ul class="assessment-list">
+      {reportDeliverables.map(([item]) => <li><Icon name="ph:check-circle" aria-hidden="true" />{item}</li>)}
+    </ul>
+    <a class="text-link" href="/sample-assessment-report/">View a sample report</a>
+  </div>
+  <aside class="assessment-quote">
+    <p class="eyebrow">{custom ? "Complete audit pricing" : "Standard assessment fee"}</p>
+    <p class="assessment-quote-price">{custom ? customAssessmentLabel : formattedAssessmentFee}</p>
+    <p>{custom ? customAssessmentNote : assessmentQuoteNote}</p>
+    <a class="button button--primary" href={assessmentContact(assessment, custom)}>{custom ? "Request a quote" : "Book this assessment"}</a>
+    {!custom && <a class="text-link" href={assessmentContact(assessment, true)}>Discuss a tailored quote</a>}
+  </aside>
+</section>

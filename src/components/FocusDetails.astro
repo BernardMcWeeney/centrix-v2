@@ -1,0 +1,42 @@
+---
+import { Icon } from "astro-iconset/components";
+import ScrollReveal from "./ScrollReveal.astro";
+import { featuredCases, type FocusCard } from "../config/focus";
+
+interface Props {
+  cards: readonly FocusCard[];
+  title?: string;
+  caseSlug?: string;
+}
+const { cards, title = "Where we can help", caseSlug } = Astro.props;
+const related = featuredCases.find(({ slug }) => slug === caseSlug);
+---
+
+<section class="focus-details" aria-labelledby="focus-details-title">
+  <h2 id="focus-details-title">{title}</h2>
+  <div class="focus-detail-grid grid gap-5 md:grid-cols-2">
+    {cards.map(({ title: heading, description, tone, icon, links }) => (
+      <article class="focus-detail-card" data-practice={tone} data-reveal>
+        <span class="practice-icon"><Icon name={icon} aria-hidden="true" /></span>
+        <div>
+          <h3>{heading}</h3>
+          <p>{description}</p>
+          <ul>
+            {links.map(([label, href]) => <li><a {href}>{label}</a></li>)}
+          </ul>
+        </div>
+      </article>
+    ))}
+  </div>
+  {related && (
+    <aside class="focus-case">
+      <div>
+        <p class="eyebrow">Related work</p>
+        <h2>{related.name}</h2>
+      </div>
+      <a class="text-link" href={`/case-studies/${related.slug}/`}>Read the case study</a>
+    </aside>
+  )}
+</section>
+
+<ScrollReveal />

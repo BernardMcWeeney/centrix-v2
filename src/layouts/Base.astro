@@ -3,8 +3,12 @@ import { Font } from "astro:assets";
 import { getMenu, getSiteSettings, sanitizeHref } from "emdash";
 import { createPublicPageContext, safeJsonLdSerialize } from "emdash/page";
 import { EmDashBodyEnd, EmDashBodyStart, EmDashHead } from "emdash/ui";
-import { Icon } from "astro-iconset/components";
+import WebMcpSearch from "emdash/ui/webmcp-search";
 import SiteHeader from "../components/SiteHeader.astro";
+import { assessmentTaxLabel } from "../config/assessments";
+import { siteTagline } from "../config/site";
+import { collectionsByPrefix } from "../utils/routes";
+import "../styles/tailwind.css";
 import "../styles/site.css";
 import "../styles/navigation.css";
 
@@ -18,9 +22,11 @@ interface Props {
   crumbs?: Array<{ label: string; url: string }>;
   date?: string | null;
   service?: boolean;
+  serviceName?: string;
+  offer?: { price: number; currency: string };
 }
 
-const { title, description, canonical, image, robots, content, crumbs = [], date, service } = Astro.props;
+const { title, description, canonical, image, robots, content, crumbs = [], date, service, serviceName, offer } = Astro.props;
 const siteUrl = (Astro.site ?? Astro.url).origin;
 const pagePath = Astro.url.pathname;
 const currentPath = pagePath.replace(/\/?$/, "/");
@@ -32,11 +38,21 @@ const [settings, primary, product, company, support] = await Promise.all([
   getMenu("footer_support"),
 ]);
 
+const searchRoutes = Object.fromEntries(Object.entries(collectionsByPrefix).map(([prefix, collection]) => [
+  collection, prefix ? `/${prefix}/:slug/` : "/:slug/",
+]));
 const siteName = settings.title || "Centrix";
-const siteLogo = settings.logo?.url || "/logos/centrix-mark.png";
+const priorTaglines = new Set([
+  "Independent technology consultancy across Ireland",
+  "Microsoft and UniFi expertise across Ireland",
+  "Cybersecurity and enterprise IT for Irish businesses",
+]);
+const tagline = settings.tagline && !priorTaglines.has(settings.tagline) ? settings.tagline : siteTagline;
+const siteLogo = settings.logo?.url || "/logos/centrix-mark.webp";
 const columns = [product, company, support].filter((menu) => menu?.items.length);
 const policies = [
   ["Privacy", "/privacy/"], ["Terms", "/terms/"], ["Data protection", "/data-protection/"], ["Cookies", "/cookies/"],
+  ["Security reporting", "/security-reporting/"],
 ];
 const page = createPublicPageContext({
   Astro,
@@ -61,9 +77,10 @@ if (currentPath === "/") structuredData.push({
   "@id": `${siteUrl}/#organization`,
   name: siteName,
   url: siteUrl,
-  logo: new URL(siteLogo, siteUrl).href,
+  logo: new URL(settings.logo?.url || "/logos/centrix-mark.png", siteUrl).href,
   email: "hello@centrix.ie",
-  address: { "@type": "PostalAddress", addressLocality: "Duleek", addressRegion: "County Meath", addressCountry: "IE" },
+  description: "Microsoft 365, Azure and Ubiquiti UniFi consultancy and technical assessments for organisations across Ireland.",
+  areaServed: { "@type": "Country", name: "Ireland" },
 });
 if (crumbs.length > 1) structuredData.push({
   "@context": "https://schema.org",
@@ -78,11 +95,24 @@ if (crumbs.length > 1) structuredData.push({
 if (service) structuredData.push({
   "@context": "https://schema.org",
   "@type": "Service",
-  name: crumbs.at(-1)?.label ?? title,
+  name: serviceName ?? crumbs.at(-1)?.label ?? title,
   description,
   url: page.canonical,
   provider: { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: siteName },
   areaServed: { "@type": "Country", name: "Ireland" },
+  ...(offer && { offers: {
+    "@type": "Offer",
+    price: offer.price,
+    priceCurrency: offer.currency,
+    description: `Standard assessment scope, ${assessmentTaxLabel}.`,
+    priceSpecification: {
+      "@type": "PriceSpecification",
+      price: offer.price,
+      priceCurrency: offer.currency,
+      valueAddedTaxIncluded: true,
+    },
+    url: page.canonical,
+  } }),
 });
 ---
 
@@ -98,7 +128,7 @@ if (service) structuredData.push({
     <link rel="icon" href="/favicon-16.png" sizes="16x16" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="alternate" type="application/rss+xml" title="Centrix Insights" href="/rss.xml" />
-    <Font cssVariable="--font-inter" preload />
+    <Font cssVariable="--font-inter" preload={[{ style: "normal", subset: "latin" }]} />
     <EmDashHead {page} />
     {structuredData.map((data) => <script type="application/ld+json" set:html={safeJsonLdSerialize(data)} is:inline />)}
   </head>
@@ -117,22 +147,28 @@ if (service) structuredData.push({
               <img src={siteLogo} height="34" width="34" alt="" />
               <span>{siteName}</span>
             </a>
-            <p>{settings.tagline || "Cybersecurity and enterprise IT for Irish businesses"}</p>
-            <p class="footer-location"><Icon name="ph:map-pin" aria-hidden="true" /> Duleek, Co. Meath, Ireland</p>
+            <p>{tagline}</p>
           </div>
           {columns.map((menu) => menu && (
             <nav aria-label={menu.label}>
               <h2>{menu.label}</h2>
-              {menu.items.map((item) => <a href={sanitizeHref(item.url)}>{item.label}</a>)}
+              {menu.items.map((item) => {
+                const href = sanitizeHref(item.url);
+                return href && !/\/security-reporting\/?(?:[?#].*)?$/.test(href) ? <a {href}>{item.label}</a> : null;
+              })}
             </nav>
           ))}
         </div>
         <div class="footer-end">
           <small>© {new Date().getFullYear()} {siteName}</small>
           <nav aria-label="Policies">{policies.map(([label, href]) => <a {href}>{label}</a>)}</nav>
+          <p class="text-sm">
+            Designed by <a href="https://greenberry.ie" target="_blank" rel="noopener" class="underline underline-offset-2">Greenberry</a>
+          </p>
         </div>
       </div>
     </footer>
+    <WebMcpSearch collections={Object.values(collectionsByPrefix)} routeMap={searchRoutes} />
     <EmDashBodyEnd {page} />
   </body>
 </html>

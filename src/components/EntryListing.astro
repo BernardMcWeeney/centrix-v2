@@ -2,6 +2,7 @@
 import { Image } from "emdash/ui";
 import type { ContentEntry } from "emdash";
 import type { Article, CaseStudy } from "../../emdash-env";
+import { featuredCases, homepageProjects } from "../config/focus";
 import { caseStudyCover } from "../config/media";
 import { formatDate } from "../utils/page";
 import { contentPath } from "../utils/routes";
@@ -11,30 +12,41 @@ interface Props {
   type: "news" | "case-studies";
   number?: number;
   hasMore?: boolean;
+  featured?: boolean;
 }
 
-const { entries, type, number = 1, hasMore = false } = Astro.props;
+const { entries, type, number = 1, hasMore = false, featured = false } = Astro.props;
+const heading = featured ? "See how the work gets done." : type === "news" ? "Insights and updates" : "Explore our work";
 const archivePath = (page: number) => page <= 1 ? "/news/" : `/news/page/${page}/`;
 ---
 
-<section aria-labelledby="listing-title">
+<section aria-labelledby="listing-title" class:list={[featured && "featured-case-listing"]}>
   <header class="listing-header">
-    <h2 id="listing-title">{type === "news" ? "Insights and updates" : "Explore our work"}</h2>
+    <div>
+      {featured && <p class="eyebrow">Case studies</p>}
+      <h2 id="listing-title">{heading}</h2>
+    </div>
+    {featured && <a class="button button--outline" href="/case-studies/">View all case studies</a>}
   </header>
   <div class="listing-grid">
     {entries.map((entry) => {
       const { data, edit } = entry;
       const href = contentPath(type, entry.id);
       const cover = type === "case-studies" ? caseStudyCover(href, data.cover) : data.cover;
+      const project = type === "case-studies" ? featuredCases.find(({ slug }) => slug === entry.id) : undefined;
+      const spotlight = featured ? homepageProjects[entry.id] : undefined;
       const isoDate = "display_date" in data ? data.display_date : undefined;
       const date = formatDate(isoDate);
       return (
         <article class="listing-card">
-          {cover && <Image image={cover} alt="" width={720} height={405} sizes="(min-width: 860px) 33vw, 100vw" />}
+          {cover ? <Image image={cover} alt="" width={720} height={405} sizes="(min-width: 860px) 33vw, 100vw" loading="lazy" />
+            : featured && project && <img src={project.image} alt="" width="724" height="446" loading="lazy" decoding="async" />}
           <div class="listing-card-copy">
+            {project && <p class="eyebrow">{project.category}</p>}
             {date && <time datetime={isoDate ?? undefined}>{date}</time>}
-            <h3><a {href} {...edit.title}>{data.title}</a></h3>
-            {data.summary && <p>{data.summary}</p>}
+            <h3><a {href} {...(!spotlight ? edit.title : {})}>{spotlight?.title ?? data.title}</a></h3>
+            {(spotlight?.description || data.summary) && <p>{spotlight?.description ?? data.summary}</p>}
+            {featured && <span class="listing-card-cta" aria-hidden="true">Read case study</span>}
           </div>
         </article>
       );

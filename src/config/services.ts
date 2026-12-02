@@ -84,7 +84,7 @@ export const serviceGroups: ServiceGroup[] = [
     icon: "ph:shield-check",
     featured: [
       link("Managed security", "/services/managed-security/", "Maintain and improve security controls across endpoints, cloud services and networks."),
-      link("NIS2 & GDPR readiness", "/services/security/nis2-gdpr-readiness/", "Review technical controls, evidence and priorities for compliance readiness."),
+      link("NIS2 & GDPR readiness", "/services/security/nis2-gdpr-readiness/", "Map safeguards and evidence to the requirements in scope, then prioritise gaps."),
       link("Incident response readiness", "/services/incident-response/", "Prepare response plans, escalation paths and recovery priorities."),
       link("Web application security", "/services/web-security/", "Protect public websites and applications with traffic, access and delivery controls."),
       link("Configuration reviews", "/services/configuration-reviews/", "Identify risky settings and gaps in your existing systems."),
@@ -143,9 +143,3 @@ export function practiceFor(groups: ServiceGroup[], path: string) {
     samePath(group.href, path) || [...group.featured, ...group.specialist].some((service) => samePath(service.href, path)),
   );
 }
-
-export const assessmentLinks = [
-  { label: "Microsoft 365 security assessment", href: "/services/microsoft-365/security-assessment/", icon: "ph:cloud" },
-  { label: "UniFi network audit", href: "/unifi-network-audit/", icon: "ph:share-network" },
-  { label: "NIS2 & GDPR readiness", href: "/services/security/nis2-gdpr-readiness/", icon: "ph:shield-check" },
-];

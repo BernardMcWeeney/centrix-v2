@@ -1,0 +1,33 @@
+.assessment-offers.section { background: #f3f7fd; }
+.page-content > .assessment-offers { margin-bottom: clamp(2.6rem, 6vw, 5rem); }
+.assessment-section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 2rem; margin-bottom: clamp(1.5rem, 3.2vw, 2.45rem); }
+.assessment-section-head h2, .assessment-scope h2 { margin-top: .35rem; font-size: clamp(2.1rem, 4vw, 3.7rem); letter-spacing: -.06em; text-wrap: initial; }
+.assessment-section-head h2 { max-width: 20ch; }
+.assessment-section-head > a { margin-bottom: .2rem; }
+.assessment-card { padding: clamp(1.2rem, 2.5vw, 1.8rem); border: 1px solid #d5e0f0; border-top: 3px solid #89b6f7; border-radius: 10px; background: white; }
+.assessment-card:hover, .assessment-card:focus-within { border-color: var(--blue); }
+.assessment-icon { display: grid; width: 43px; height: 43px; place-items: center; border-radius: 7px; color: var(--practice-ink); background: var(--practice-tint); }
+.assessment-icon svg { width: 24px; height: 24px; }
+.assessment-card-fee { padding: .12rem .45rem; border-radius: 4px; background: #edf4ff; color: #194496; font-weight: 750; font-size: .9375rem; }
+.assessment-card .assessment-category { margin: 1rem 0 .28rem; color: #425c83; font-size: .875rem; font-weight: 650; }
+.assessment-card h3 { font-size: clamp(1.2rem, 2.2vw, 1.65rem); line-height: 1.15; }
+.assessment-card h3 a::after { position: absolute; inset: 0; content: ""; }
+.assessment-card h3 a:focus-visible { outline-offset: -.35rem; }
+.assessment-card-description { margin-top: .55rem; color: var(--muted); }
+.assessment-price-note { margin-top: 1rem; color: var(--muted); font-size: .9375rem; }
+.assessment-price-note span + .text-link { margin-inline-start: .45rem; }
+
+.assessment-scope { grid-template-columns: minmax(0, 1.65fr) minmax(16rem, 1fr); align-items: start; margin-bottom: clamp(2.5rem, 6vw, 4.5rem); }
+.assessment-scope h2 { font-size: clamp(1.8rem, 3.5vw, 2.7rem); }
+.assessment-scope h3 { margin-top: 1.5rem; font-size: 1.45rem; }
+.assessment-list { display: grid; gap: .55rem; padding: 0; margin: .85rem 0 1.15rem; list-style: none; }
+.assessment-list li { display: flex; align-items: start; gap: .55rem; }
+.assessment-list svg { width: 19px; height: 19px; flex: none; margin-block-start: .34rem; color: var(--blue); }
+.assessment-quote { padding: clamp(1.3rem, 3vw, 2rem); border: 1px solid #c9dbf8; border-radius: 10px; background: #f3f8ff; }
+.assessment-quote-price { margin-block: .2rem .4rem; font-size: clamp(2rem, 6vw, 3.7rem); font-weight: 800; line-height: 1; letter-spacing: -.06em; }
+.assessment-quote .button { margin-top: 1rem; }
+.assessment-quote .text-link { display: block; width: fit-content; margin-top: .65rem; }
+
+@media (max-width: 700px) {
+  .assessment-scope { grid-template-columns: minmax(0, 1fr); }
+}

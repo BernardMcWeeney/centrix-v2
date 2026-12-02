@@ -1,8 +1,16 @@
 ---
 import { actions, isInputError } from "astro:actions";
 import { Icon } from "astro-iconset/components";
-import { centrixInbox, enquiryServices } from "../config/email.mjs";
+import { centrixInbox } from "../config/email.mjs";
+import { allAssessments } from "../config/assessments";
+import { enquiryBySlug, generalEnquiries } from "../config/enquiries";
 
+const interest = Astro.url.searchParams.get("service");
+const selectedAssessment = allAssessments.find(({ id }) => id === Astro.url.searchParams.get("assessment"));
+const tailoredQuote = Astro.url.searchParams.get("intent") === "quote";
+const selectedService = selectedAssessment?.title ?? (interest && Object.hasOwn(enquiryBySlug, interest)
+  ? enquiryBySlug[interest as keyof typeof enquiryBySlug]
+  : generalEnquiries[0]);
 const result = Astro.getActionResult(actions.sendEnquiry);
 const sent = !!result && !result.error;
 const failure = isInputError(result?.error) ? "Check your details and try again." : result?.error?.message;
@@ -10,15 +18,21 @@ const failure = isInputError(result?.error) ? "Check your details and try again.
 
 <div class="contact-grid">
   <section class="contact-form" aria-labelledby="contact-heading">
-    <h2 id="contact-heading">Tell us about your project</h2>
+    <h2 id="contact-heading">{tailoredQuote ? "Discuss a tailored quote" : selectedAssessment ? "Book an assessment" : "Tell us about your project"}</h2>
     <form id="centrix-contact" method="POST" action={actions.sendEnquiry} hidden={sent}>
+      {tailoredQuote && <input type="hidden" name="intent" value="quote" />}
       <div class="contact-fields">
         <label>Name <input name="name" autocomplete="name" maxlength="100" required /></label>
         <label>Work email <input name="email" type="email" autocomplete="email" maxlength="200" required /></label>
         <label>Organisation <input name="organisation" autocomplete="organization" maxlength="120" /></label>
         <label>What can we help with?
           <select name="service">
-            {enquiryServices.map((service) => <option>{service}</option>)}
+            <optgroup label="General enquiries">
+              {generalEnquiries.map((service) => <option selected={service === selectedService}>{service}</option>)}
+            </optgroup>
+            <optgroup label="Assessments">
+              {allAssessments.map(({ title }) => <option selected={title === selectedService}>{title}</option>)}
+            </optgroup>
           </select>
         </label>
         <label class="span-columns">Project details
@@ -36,7 +50,6 @@ const failure = isInputError(result?.error) ? "Check your details and try again.
     <span class="card-icon"><Icon name="ph:envelope" aria-hidden="true" /></span>
     <h2>Email Centrix</h2>
     <a href={`mailto:${centrixInbox}`}>{centrixInbox}</a>
-    <p>Based in Duleek, County Meath. Working with organisations across Ireland.</p>
     <a href="/privacy/">Privacy notice</a>
   </aside>
 </div>

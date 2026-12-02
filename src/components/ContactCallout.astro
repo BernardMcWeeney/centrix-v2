@@ -1,0 +1,45 @@
+---
+interface Props { href?: string }
+const { href = "/contact/" } = Astro.props;
+---
+
+<section class="contact-callout" aria-labelledby="contact-callout-title">
+  <div class="shell">
+    <div class="callout-panel flex flex-wrap items-center justify-between">
+      <div>
+        <h2 id="contact-callout-title">What needs to<br class="callout-break" /> change in your IT?</h2>
+        <p>Tell us what’s happening across your systems, sites or teams. We’ll help you work out where to start.</p>
+      </div>
+      <a class="button button--light" {href}>Talk to Centrix</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .contact-callout {
+    background: var(--soft);
+    padding-block: clamp(2.6rem, 5vw, 4.5rem);
+  }
+  .callout-panel {
+    gap: 1.6rem 3rem;
+    padding: clamp(1.7rem, 5vw, 4.2rem);
+    color: #fff;
+    background: radial-gradient(ellipse at 94% -10%, #406dd2, transparent 75%), #1945b0;
+    border-radius: 17px;
+  }
+  .callout-panel h2 {
+    font-size: clamp(2.15rem, 4.4vw, 3.65rem);
+    letter-spacing: -.065em;
+    text-wrap: initial;
+  }
+  .callout-panel p {
+    max-width: 39rem;
+    margin-top: .8rem;
+    color: #f0f5ff;
+    font-size: 1.045rem;
+  }
+  .callout-panel > a { flex: none; }
+  @media (max-width: 550px) {
+    .callout-break { display: none; }
+  }
+</style>

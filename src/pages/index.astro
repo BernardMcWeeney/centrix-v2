@@ -1,62 +1,248 @@
 ---
-import { getEmDashEntry, sanitizeHref } from "emdash";
+import { getEmDashCollection, getEmDashEntry } from "emdash";
+import type { MediaValue } from "emdash";
+import { PortableText } from "emdash/ui";
 import { Icon } from "astro-iconset/components";
+import AssessmentOffers from "../components/AssessmentOffers.astro";
+import ClientStories from "../components/ClientStories.astro";
+import ContactCallout from "../components/ContactCallout.astro";
+import EntryListing from "../components/EntryListing.astro";
 import HeroImage from "../components/HeroImage.astro";
+import TechnologyBand from "../components/TechnologyBand.astro";
 import Base from "../layouts/Base.astro";
-import MarketingBlocks from "../components/MarketingBlocks.astro";
-import { assessmentLinks } from "../config/services";
+import { assessmentTaxLabel, flagshipAssessments, formattedAssessmentFee, reportDeliverables } from "../config/assessments";
+import { featuredCases, homepageProjects } from "../config/focus";
+import { testimonialPhotos } from "../config/media";
+import { siteTagline } from "../config/site";
 import { seoFor } from "../utils/page";
 import "../styles/home.css";
 
-const { entry, error, isPreview } = await getEmDashEntry("pages", "home");
+const [home, cases, feedback] = await Promise.all([
+  getEmDashEntry("pages", "home"),
+  getEmDashCollection("case_studies", {
+    status: "published",
+    where: { slug: featuredCases.map(({ slug }) => slug) },
+    limit: featuredCases.length,
+  }),
+  getEmDashCollection("testimonials", { status: "published", limit: 12, orderBy: { published_at: "desc" } }),
+]);
+const { entry, isPreview } = home;
 const origin = (Astro.site ?? Astro.url).origin;
-if (!entry && error && !import.meta.env.DEV) console.error("Centrix home query:", error.message);
-const seo = entry && seoFor(entry, origin, "/");
-const shareImage = seo?.ogImage && seo.ogImage !== new URL("/images/centrix-social.jpg", origin).href
-  ? seo.ogImage
-  : new URL("/images/centrix-home-social.jpg", origin).href;
-const data = entry?.data;
 const edit = entry?.edit;
-const title = seo?.title || "Cybersecurity & Enterprise IT in Ireland | Centrix";
-const description = seo?.description || "Centrix provides cybersecurity consultancy, Microsoft 365 security, UniFi networking and enterprise IT services across Ireland.";
-const primary = sanitizeHref(data?.primary_url ?? "/contact/");
-const secondary = sanitizeHref(data?.secondary_url ?? "/#services");
+const data = entry?.data;
+const priorHeadlines = new Set(["Cybersecurity.", "Secure today. Ready for what’s next."]);
+const headline = data?.title && (isPreview || !priorHeadlines.has(data.title)) ? data.title : siteTagline;
+const [firstLine, ...accentLines] = headline.split(/(?<=[.!?])\s+|\n/);
+const priorSummaries = new Set([
+  "Centrix helps organisations across Ireland secure their systems, modernise Microsoft 365 and build networks they can rely on.",
+  "Enterprise IT and cybersecurity for organisations across Ireland. Deep expertise in Microsoft 365, UniFi networks and independent technical audits.",
+  "Independent technology assessments, Microsoft 365 and Azure expertise, and secure business networking for organisations across Ireland.",
+  "Secure Microsoft 365 and Azure, build reliable UniFi networks and get a clear plan for what to improve. Centrix works with organisations across Ireland.",
+]);
+const summary = data?.summary && (isPreview || !priorSummaries.has(data.summary)) ? data.summary
+  : "Centrix works with organisations across Ireland to protect their people, systems and data through expert cybersecurity, secure infrastructure and innovative technology solutions.";
+const seo = entry && seoFor(entry, origin, "/", { title: headline, description: summary });
+const seoTitle = seo?.title;
+const seoDescription = seo?.description;
+
+const published = new Map(cases.entries.map((entry) => [entry.id, entry]));
+const projects = Object.keys(homepageProjects).flatMap((slug) => {
+  const item = published.get(slug);
+  return item ? [item] : [];
+});
+const featuredOrder = new Map<string, number>(featuredCases.map(({ slug }, index) => [slug, index]));
+const rank = (slug: string) => featuredOrder.get(slug) ?? -1;
+const testimonials = [...feedback.entries].sort((a, b) => rank(a.id) - rank(b.id)).flatMap(({ id, data }) => {
+  // Read entries from either the original testimonial schema or the expanded one.
+  const { title, quote, role, organisation } = data;
+  const rating = "rating" in data ? data.rating : undefined;
+  const logo = "logo" in data ? data.logo : undefined;
+  if (typeof title !== "string" || typeof quote !== "string" || !quote.trim()) return [];
+  const stars = typeof rating === "number" && Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : undefined;
+  const clientLogo = logo && typeof logo === "object" && "id" in logo && typeof logo.id === "string" ? logo as MediaValue : undefined;
+  const project = featuredCases.find(({ slug }) => slug === id);
+  const photo = testimonialPhotos[id] ?? (project && { src: project.image, width: 724, height: 446 });
+  return [{
+    name: title,
+    detail: typeof role === "string" ? role : undefined,
+    organisation: typeof organisation === "string" ? organisation : undefined,
+    quote,
+    isSummary: "is_summary" in data && data.is_summary === true,
+    rating: stars,
+    logo: clientLogo,
+    photo,
+    href: published.has(id) ? `/case-studies/${id}/` : undefined,
+  }];
+});
+
+const expertise = [
+  {
+    title: "Microsoft & Azure",
+    tone: "microsoft",
+    icon: "ph:cloud",
+    description: "Secure your tenant, modernise how people work and get control of cloud spend. We work across Microsoft 365, Azure, Entra ID, Intune, Defender and SharePoint.",
+    image: "/images/centrix-case-microsoft.webp",
+    href: "/microsoft/",
+  },
+  {
+    title: "UniFi & Networking",
+    tone: "networking",
+    icon: "ph:share-network",
+    description: "Design, install and support Ubiquiti UniFi across your sites, from Wi-Fi and switching to gateways and cameras. We also help with existing Cisco Meraki and mixed networks.",
+    image: "/images/centrix-case-networking.webp",
+    href: "/networks/",
+  },
+];
+const steps = [
+  ["Assess", "Agree the scope and gather evidence about what is working and where risk sits."],
+  ["Plan", "Decide what to fix first, who owns it and how to measure progress."],
+  ["Implement", "Deliver agreed migrations, network installations or technical improvements."],
+  ["Support", "Keep systems documented, monitored and reviewed as your organisation changes."],
+];
+const faqs = [
+  ["How much does a Centrix assessment cost?", `Standard assessments cost ${formattedAssessmentFee} ${assessmentTaxLabel}. Complete business technology audits are scoped and quoted individually.`],
+  ["Can we keep our current IT provider?", "Yes. Centrix can work alongside your internal team or IT provider. Your team can use the findings and roadmap whether or not you choose Centrix for the implementation."],
+  ["Do you work across Ireland?", "Yes. Centrix works with organisations across Ireland. We agree which work can be done remotely and which work needs a site visit."],
+  ["What will we receive?", "You receive an executive summary, technical findings with supporting evidence, a risk register and a prioritised 30/60/90-day roadmap. We also walk your team through the findings."],
+];
 ---
 
-<Base {title} {description} canonical={seo?.canonical} image={shareImage} robots={isPreview || !entry ? "noindex, nofollow" : seo?.robots ?? "index, follow, max-image-preview:large"}
-  content={entry ? { collection: "pages", id: entry.data.id, slug: entry.id } : undefined}>
+<Base
+  title={seoTitle && (isPreview || seoTitle !== "Microsoft & UniFi Consultancy in Ireland | Centrix") ? seoTitle : headline}
+  description={seoDescription && (isPreview || !priorSummaries.has(seoDescription)) ? seoDescription : summary}
+  canonical={seo?.canonical}
+  image={seo?.ogImage || new URL("/images/centrix-atlantic.webp", origin).href}
+  robots={isPreview || !entry ? "noindex, nofollow" : seo?.robots ?? "index, follow, max-image-preview:large"}
+  content={entry ? { collection: "pages", id: entry.data.id, slug: entry.id } : undefined}
+>
   <section class="home-hero">
-    <div class="hero-media" {...edit?.cover}>
-      <HeroImage image={data?.cover} />
-    </div>
-    <div class="shell hero-grid">
+    <div class="hero-media" {...edit?.cover}><HeroImage image={data?.cover} /></div>
+    <div class="shell hero-grid grid">
       <div class="hero-copy">
-        <p class="eyebrow" {...edit?.eyebrow}>{data?.eyebrow || "Irish cybersecurity & enterprise IT"}</p>
-        <h1>
-          <span {...edit?.title}>{data?.title || "Cybersecurity."}</span>
-          <span class="hero-emphasis" {...edit?.hero_emphasis}>{data?.hero_emphasis ?? "IT that holds up."}</span>
+        <p class="eyebrow">Microsoft &amp; UniFi specialists</p>
+        <h1 {...edit?.title}>
+          {firstLine}
+          {accentLines.length > 0 && <span>{accentLines.join(" ")}</span>}
         </h1>
-        <p class="hero-intro" {...edit?.summary}>{data?.summary || "Centrix helps organisations across Ireland secure their systems, modernise Microsoft 365 and build networks they can rely on."}</p>
+        <p class="hero-intro" {...edit?.summary}>{summary}</p>
         <div class="hero-actions">
-          {primary && <a class="button button--primary" href={primary}><span {...edit?.primary_label}>{data?.primary_label || "Book a consultation"}</span><Icon name="ph:arrow-right" aria-hidden="true" /></a>}
-          {secondary && <a class="button button--dark-outline" href={entry ? secondary : "/services/"} {...edit?.secondary_label}>{data?.secondary_label || "Explore services"}</a>}
+          <a class="button button--primary" href="/audits/">Explore assessments</a>
+          <a class="button button--dark-outline" href="/contact/">Talk to a consultant</a>
         </div>
+        <p class="hero-location"><Icon name="ph:map-pin" aria-hidden="true" /> Serving organisations across Ireland</p>
       </div>
-      <aside class="hero-assessments" aria-label="Technical assessments">
+      <aside class="hero-assessments" aria-label="Featured assessments">
         <h2>Start with an assessment</h2>
         <ul>
-          {assessmentLinks.map(({ label, href, icon }) => (
-            <li>
-              <a {href}>
-                <Icon name={icon} aria-hidden="true" />
-                <span>{label}</span>
-                <Icon name="ph:arrow-right" aria-hidden="true" />
-              </a>
-            </li>
+          {flagshipAssessments.map(({ title, href, icon }) => (
+            <li><a {href} class="flex items-center gap-3"><Icon name={icon} aria-hidden="true" />{title}</a></li>
           ))}
         </ul>
       </aside>
     </div>
   </section>
-  {data && <div {...edit?.sections}><MarketingBlocks value={data.sections} /></div>}
+
+  <TechnologyBand />
+  <AssessmentOffers featured />
+  <ClientStories stories={testimonials} />
+
+  <section class="section" aria-labelledby="expertise-title">
+    <div class="shell">
+      <header class="home-section-head">
+        <div>
+          <p class="eyebrow">Technical expertise</p>
+          <h2 id="expertise-title">Microsoft cloud. UniFi networks.</h2>
+        </div>
+        <a class="text-link" href="/services/">View all services</a>
+      </header>
+      <div class="expertise-grid grid gap-5 md:grid-cols-2">
+        {expertise.map(({ title, description, image, href, tone, icon }) => (
+          <article class="expertise-card" data-practice={tone}>
+            <img src={image} alt="" width="724" height="446" loading="lazy" decoding="async" />
+            <div>
+              <h3 class="expertise-title"><span class="practice-icon"><Icon name={icon} aria-hidden="true" /></span>{title}</h3>
+              <p>{description}</p>
+              <a class="text-link" {href}>Explore {title}</a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {projects.length > 0 && (
+    <div class="shell section">
+      <EntryListing entries={projects} type="case-studies" featured />
+    </div>
+  )}
+
+  <section class="ai-feature" aria-labelledby="ai-title">
+    <div class="shell ai-layout grid items-center">
+      <div class="ai-copy">
+        <p class="eyebrow home-eyebrow">Cybersecurity and AI</p>
+        <h2 id="ai-title">AI is already in the attack chain.</h2>
+        <p>AI helps attackers impersonate people and scale phishing. We review what happens when someone gets through, from privileged access to network separation and incident response.</p>
+        <a class="button button--dark-outline" href="/ai-enabled-threats/">Prepare for AI-enabled threats</a>
+      </div>
+      <div class="ai-panel">
+        <p>Build the foundations for safe AI adoption</p>
+        <ul>
+          <li><Icon name="ph:shield-check" aria-hidden="true" /><div><strong>Verify access</strong><span>Phishing-resistant sign-ins and stricter admin access</span></div></li>
+          <li><Icon name="ph:share-network" aria-hidden="true" /><div><strong>Limit what AI can see</strong><span>Review SharePoint permissions, sharing and data governance</span></div></li>
+          <li><Icon name="ph:sparkle" aria-hidden="true" /><div><strong>Start with a defined pilot</strong><span>Choose useful workflows, clear ownership and human review</span></div></li>
+        </ul>
+        <a class="panel-link" href="/services/ai-services/copilot-readiness/">Explore AI &amp; Copilot readiness</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section deliverables" aria-labelledby="deliverables-title">
+    <div class="shell deliverables-layout grid items-center">
+      <div>
+        <p class="eyebrow">What you receive</p>
+        <h2 id="deliverables-title">Evidence your team can act on.</h2>
+        <p>Know what needs attention, how urgent it is and where to start. Your report gives leadership and technical teams a shared plan.</p>
+        <a class="button button--primary" href="/sample-assessment-report/">View a sample assessment report</a>
+      </div>
+      <ul class="deliverables-list">
+        {reportDeliverables.map(([name, description]) => (
+          <li class="flex items-start gap-3">
+            <Icon name="ph:check-circle" aria-hidden="true" />
+            <div><strong>{name}</strong><span>{description}</span></div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section delivery" aria-labelledby="delivery-title">
+    <div class="shell">
+      <header class="home-section-head">
+        <div>
+          <p class="eyebrow">How we work</p>
+          <h2 id="delivery-title">From assessment to ongoing support.</h2>
+        </div>
+      </header>
+      <ol class="delivery-steps grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {steps.map(([name, description]) => <li><h3>{name}</h3><p>{description}</p></li>)}
+      </ol>
+      <div class="delivery-links flex flex-wrap gap-4">
+        <a class="text-link" href="/audits/">Centrix Assessments</a>
+        <a class="text-link" href="/technology-projects/">Centrix Projects</a>
+        <a class="text-link" href="/managed-it/">Centrix Care</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section assessment-faq" aria-labelledby="faq-title">
+    <div class="shell faq-layout grid">
+      <div><p class="eyebrow">Before you book</p><h2 id="faq-title">Assessment FAQs</h2></div>
+      <div class="faq-answers">
+        {faqs.map(([question, answer]) => <details><summary>{question}<Icon name="ph:caret-down" aria-hidden="true" /></summary><p>{answer}</p></details>)}
+      </div>
+    </div>
+  </section>
+
+  {data?.body?.length ? <div class="shell section"><div class="reading prose"><PortableText value={data.body} /></div></div> : null}
+  <ContactCallout />
 </Base>

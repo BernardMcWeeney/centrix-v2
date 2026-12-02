@@ -1,18 +1,25 @@
 ---
-import { getEditMeta } from "emdash";
+import { getEditMeta, getEmDashEntry } from "emdash";
 import { Image, PortableText } from "emdash/ui";
 import { Icon } from "astro-iconset/components";
 import type { ContentEntry } from "emdash";
 import type { Page } from "../../emdash-env";
 import Base from "../layouts/Base.astro";
+import AssessmentOffers from "./AssessmentOffers.astro";
+import AssessmentScope from "./AssessmentScope.astro";
+import ContactCallout from "./ContactCallout.astro";
+import FocusDetails from "./FocusDetails.astro";
 import ContactForm from "./ContactForm.astro";
 import PortableHeading from "./PortableHeading.astro";
 import PortableTable from "./PortableTable.astro";
 import ServiceDirectory from "./ServiceDirectory.astro";
 import ServiceRelated from "./ServiceRelated.astro";
+import { assessmentContact, assessmentCurrency, assessmentFor, standardAssessmentFee } from "../config/assessments";
+import { campusPhoto, focusPageFor } from "../config/focus";
+import { bookingHref } from "../config/navigation";
 import { caseStudyCover } from "../config/media";
 import { getServiceGroups, practiceFor, serviceGroups } from "../config/services";
-import { formatDate, seoFor } from "../utils/page";
+import { formatDate, pageBodyFor, seoFor } from "../utils/page";
 import { breadcrumbsFor, type Collection } from "../utils/routes";
 import "../styles/services.css";
 
@@ -29,24 +36,62 @@ interface Props {
 const { entry, collection, path, prefix = "", archivePage = 1, displayDate, preview } = Astro.props;
 const { data, edit } = entry;
 const cover = collection === "case_studies" ? caseStudyCover(path, data.cover) : data.cover;
+const focus = focusPageFor(path);
+const assessment = assessmentFor(path);
+const customAssessment = assessment?.pricing === "custom";
+const catalogue = path === "/audits/";
+const lightMasthead = catalogue || ["/microsoft/", "/unifi-installer-ireland/", "/networks/", "/solutions/"].includes(path);
+const priorCopy = focus?.previousTitles?.includes(data.title);
+const legacyArchive = path === "/case-studies/" && data.title === "Selected work across cloud, premises technology, security, and AI.";
+const heading = priorCopy && focus ? focus.title : legacyArchive ? "Case studies" : data.title;
+const summary = priorCopy && focus ? focus.summary : legacyArchive
+  ? "See how Centrix helps organisations across Ireland secure Microsoft 365, build UniFi networks and identify weaknesses through technical audits."
+  : data.summary;
+const caseResult = focus?.caseSlug ? await getEmDashEntry("case_studies", focus.caseSlug) : null;
+const eyebrow = focus?.label ?? (legacyArchive ? undefined : ("eyebrow" in data && typeof data.eyebrow === "string" ? data.eyebrow : undefined));
+const enquiry = ["/microsoft/", "/azure/"].includes(path) ? "microsoft"
+  : ["/unifi-installer-ireland/", "/networks/", "/cisco-meraki/"].includes(path) ? "unifi"
+  : ["/security/", "/ai-enabled-threats/"].includes(path) ? "security"
+  : path === "/ai/" ? "ai" : undefined;
+const contactHref = assessment ? assessmentContact(assessment, customAssessment) : catalogue ? bookingHref
+  : enquiry ? `/contact/?service=${enquiry}` : "/contact/";
 const origin = (Astro.site ?? Astro.url).origin;
-const seo = seoFor(entry, origin, path);
+const seoName = assessment ? `${assessment.title} in Ireland` : catalogue ? "IT and Cybersecurity Audits in Ireland" : focus?.title.replace(/\.$/, "");
+const seo = seoFor(entry, origin, path, {
+  title: seoName ? `${seoName} | Centrix` : undefined,
+  description: assessment || focus || legacyArchive ? summary || assessment?.description : undefined,
+});
 const archive = path === "/news/" || archivePage > 1 || path === "/case-studies/";
 const contact = path === "/contact/";
 const directory = path === "/services/";
-const defaultPractice = practiceFor(serviceGroups, path);
-const groups = directory || defaultPractice || prefix.startsWith("services") ? await getServiceGroups() : [];
+const companyPage = path === "/about/" || path === "/resources/";
+const photo = directory ? campusPhoto : focus?.photo;
+const image = !photo ? focus?.image : undefined;
+const heroLinks = directory ? [
+  ["Microsoft 365 security audit", "/services/microsoft-365/security-assessment/"],
+  ["UniFi network audit", "/unifi-network-audit/"],
+  ["NIS2 and GDPR readiness", "/services/security/nis2-gdpr-readiness/"],
+] : focus?.heroLinks;
+const solutions = ["/security/", "/ai/", "/technology-projects/", "/managed-it/"].includes(path);
+const defaultPractice = focus || assessment ? undefined : practiceFor(serviceGroups, path);
+const groups = directory || defaultPractice || (!assessment && prefix.startsWith("services")) ? await getServiceGroups() : [];
 const practice = practiceFor(groups, path) ?? defaultPractice;
 const legal = ["/privacy/", "/terms/", "/data-protection/", "/cookies/", "/security-reporting/"].includes(path);
 const title = archivePage > 1 ? `Centrix Insights & News – Page ${archivePage} | Centrix` : seo.title;
-const breadcrumbTitle = archivePage > 1 ? `Page ${archivePage}` : directory ? "Services" : data.title;
+const breadcrumbTitle = archivePage > 1 ? `Page ${archivePage}` : directory ? "Services" : focus?.label ?? heading;
 const crumbs = breadcrumbsFor(prefix, breadcrumbTitle, path);
-if (practice && !prefix) {
+if (assessment) {
+  crumbs.splice(1, crumbs.length - 2, { label: "Assessments", url: "/audits/" });
+} else if (solutions) {
+  crumbs.splice(1, 0, { label: "Solutions", url: "/solutions/" });
+} else if ((practice || focus) && !prefix && !catalogue && !companyPage && path !== "/solutions/") {
   crumbs.splice(1, 0, { label: "Services", url: "/services/" });
-  if (path !== practice.href) crumbs.splice(2, 0, { label: practice.label, url: practice.href });
+  if (practice && path !== practice.href) crumbs.splice(2, 0, { label: practice.label, url: practice.href });
 }
 const date = formatDate(displayDate);
-const showBody = data.body?.length || getEditMeta(data.body);
+const body = getEditMeta(data.body) ? data.body : pageBodyFor(path, data.body);
+const showBody = !directory && !["/microsoft/", "/networks/"].includes(path)
+  && (body?.length || (body === data.body && getEditMeta(data.body)));
 const portableComponents = {
   block: { h2: PortableHeading, h3: PortableHeading, h4: PortableHeading },
   type: { centrixTable: PortableTable },
@@ -62,23 +107,54 @@ const portableComponents = {
   content={{ collection, id: data.id, slug: entry.id }}
   {crumbs}
   date={displayDate}
-  service={prefix.startsWith("services") || !!practice}
+  service={prefix.startsWith("services") || !!practice || (!!focus && !companyPage) || !!assessment}
+  serviceName={assessment?.title}
+  offer={assessment && !customAssessment ? { price: standardAssessmentFee, currency: assessmentCurrency } : undefined}
 >
-  <header class:list={["page-masthead", (directory || practice) && "page-masthead--service"]} data-practice={practice?.id}>
+  <header class:list={[
+    "page-masthead",
+    photo ? "page-masthead--photo" : focus ? "page-masthead--focus" : practice && "page-masthead--service",
+    lightMasthead && "page-masthead--light",
+  ]} data-practice={practice?.id}>
     <div class="shell">
-      <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <ol>
-          {crumbs.map((crumb, i) => (
-            <li>{i === crumbs.length - 1 ? <span aria-current="page">{crumb.label}</span> : <a href={crumb.url}>{crumb.label}</a>}</li>
-          ))}
-        </ol>
-      </nav>
-      <div class="masthead-copy">
-        {data.eyebrow && <p class="eyebrow" {...edit.eyebrow}>{data.eyebrow}</p>}
-        <h1 {...edit.title}>{data.title}</h1>
-        {data.summary && <p class="page-summary" {...edit.summary}>{data.summary}</p>}
-        {date && <time class="page-date" datetime={displayDate ?? undefined}>{date}</time>}
-        {practice && <a href="/contact/" class="button button--primary">Discuss your project <Icon name="ph:arrow-right" aria-hidden="true" /></a>}
+      <div class:list={[photo && "photo-masthead-frame"]}>
+        {photo && (
+          <div class="photo-masthead-media" {...edit.cover}>
+            {cover ? <Image image={cover} alt="" width={photo.width} height={photo.height} sizes="(max-width: 760px) 100vw, 68vw" loading="eager" fetchpriority="high" />
+              : <img src={photo.src} srcset={photo.small ? `${photo.small.src} ${photo.small.width}w, ${photo.src} ${photo.width}w` : undefined}
+                width={photo.width} height={photo.height} sizes={photo.small && "(max-width: 760px) 100vw, 68vw"} alt="" fetchpriority="high" decoding="async" />}
+          </div>
+        )}
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <ol>
+            {crumbs.map((crumb, i) => (
+              <li>{i === crumbs.length - 1 ? <span aria-current="page">{crumb.label}</span> : <a href={crumb.url}>{crumb.label}</a>}</li>
+            ))}
+          </ol>
+        </nav>
+        <div class:list={["masthead-layout", (image || heroLinks) && "masthead-layout--focus", heroLinks && "masthead-layout--shortcuts"]}>
+          <div class="masthead-copy">
+            {eyebrow && <p class="eyebrow" {...edit.eyebrow}>{eyebrow}</p>}
+            <h1 {...edit.title}>{heading}</h1>
+            {summary && <p class="page-summary" {...edit.summary}>{summary}</p>}
+            {date && <time class="page-date" datetime={displayDate ?? undefined}>{date}</time>}
+            {(assessment || practice || (focus && !companyPage) || directory) && (
+              <a href={contactHref} class="button button--primary">{customAssessment ? "Request a quote" : assessment ? "Book this assessment" : catalogue ? "Book an assessment" : "Talk to Centrix"}</a>
+            )}
+          </div>
+          {heroLinks && (
+            <aside class="masthead-shortcuts" aria-label="Popular services">
+              <h2>Start here</h2>
+              <ul>{heroLinks.map(([label, href]) => <li><a {href}><Icon name={href.includes("audit") || href.includes("assessment") ? "ph:clipboard-text" : "ph:check-circle"} aria-hidden="true" />{label}</a></li>)}</ul>
+            </aside>
+          )}
+          {image && (
+            <figure class="focus-masthead-media" {...edit.cover}>
+              {cover ? <Image image={cover} width={724} height={446} sizes="(max-width: 700px) 100vw, 40vw" loading="eager" />
+                : <img src={image} width="724" height="446" alt="" decoding="async" />}
+            </figure>
+          )}
+        </div>
       </div>
     </div>
   </header>
@@ -86,29 +162,26 @@ const portableComponents = {
   <div class="shell page-content">
     {contact && <ContactForm />}
     {directory && <ServiceDirectory {groups} />}
-    {cover && !archive && (
+    {catalogue && <AssessmentOffers />}
+    {assessment && <AssessmentScope {assessment} />}
+    {focus?.cards?.length && (
+      <FocusDetails cards={focus.cards} title={focus.cardTitle} caseSlug={caseResult?.entry && !caseResult.isPreview ? focus.caseSlug : undefined} />
+    )}
+    {cover && !archive && !image && !photo && (
       <figure class="entry-cover" {...edit.cover}>
         <Image image={cover} width={1200} height={675} sizes="(min-width: 980px) 880px, 100vw" />
       </figure>
     )}
-    {showBody && directory && (
-      <details class="directory-note" open={preview || !!Astro.locals.user}>
-        <summary>More about our services <Icon name="ph:caret-down" aria-hidden="true" /></summary>
-        <div class="reading prose">
-          <PortableText value={data.body} components={portableComponents} />
-        </div>
-      </details>
-    )}
-    {showBody && !directory && !practice && (
+    {showBody && !practice && (
       <div class="reading prose">
-        <PortableText value={data.body} components={portableComponents} />
+        <PortableText value={body} components={portableComponents} />
       </div>
     )}
     {practice && (
       <div class="service-content">
         {showBody && (
           <div class="prose">
-            <PortableText value={data.body} components={portableComponents} />
+            <PortableText value={body} components={portableComponents} />
           </div>
         )}
         <ServiceRelated group={practice} {path} />
@@ -117,12 +190,5 @@ const portableComponents = {
     <slot />
   </div>
 
-  {!contact && !legal && (
-    <section class="content-cta">
-      <div class="shell">
-        <h2>Discuss your project with Centrix</h2>
-        <a class="button button--primary" href="/contact/">Book a consultation</a>
-      </div>
-    </section>
-  )}
+  {!contact && !legal && <ContactCallout href={assessment ? assessmentContact(assessment, true) : contactHref} />}
 </Base>

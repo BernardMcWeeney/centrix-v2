@@ -2,7 +2,8 @@ import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 import { env } from "cloudflare:workers";
 import { escapeHtmlAttr } from "emdash/page";
-import { centrixInbox, centrixSender, enquiryServices } from "../config/email.mjs";
+import { centrixInbox, centrixSender } from "../config/email.mjs";
+import { enquiryServices } from "../config/enquiries";
 
 export const server = {
   sendEnquiry: defineAction({
@@ -12,6 +13,7 @@ export const server = {
       email: z.email().max(200),
       organisation: z.string().trim().max(120).optional(),
       service: z.enum(enquiryServices),
+      intent: z.literal("quote").optional(),
       message: z.string().trim().min(1).max(1200),
     }),
     handler: async (input, { request }) => {
@@ -36,6 +38,7 @@ export const server = {
         `Work email: ${input.email}`,
         `Organisation: ${input.organisation || "—"}`,
         `Service: ${input.service}`,
+        ...(input.intent === "quote" ? ["Enquiry: Tailored quote"] : []),
         "",
         input.message,
       ].join("\n");
@@ -43,7 +46,7 @@ export const server = {
       try {
         await env.EMAIL.send({
           from: centrixSender,
-          to: centrixInbox,
+          to: process.env.CONTACT_RECIPIENT || centrixInbox,
           replyTo: input.email,
           subject: `Centrix website enquiry: ${input.service}`,
           text,

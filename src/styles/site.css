@@ -5,12 +5,13 @@
   --paper: #fff;
   --soft: #f4f7fc;
   --line: #dbe3ef;
-  --blue: #215be2;
+  --blue: var(--color-brand);
   --blue-hover: #174ac0;
   --blue-light: #91b8ff;
-  --night: #091326;
+  --night: #0a1427;
+  --accent: var(--color-accent);
   --night-muted: #c0cee4;
-  --shell: 1240px;
+  --shell: 1200px;
   --gutter: clamp(1.25rem, 4vw, 3rem);
   --section: clamp(3.8rem, 7.6vw, 7.5rem);
   font-family: var(--font-inter), system-ui, sans-serif;
@@ -84,15 +85,13 @@ a, button, summary { -webkit-tap-highlight-color: transparent; }
 }
 .practice-icon svg { width: 23px; height: 23px; }
 .brand { display: inline-flex; align-items: center; gap: .63rem; width: fit-content; font-size: 1.57rem; font-weight: 800; line-height: 1; letter-spacing: -.065em; }
-.brand img { flex: none; border-radius: 8px; object-fit: contain; }
+.brand img { flex: none; border-radius: 6px; object-fit: contain; }
 .eyebrow { color: #214eae; font-size: .875rem; font-weight: 750; letter-spacing: .075em; text-transform: uppercase; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: .78rem; margin-top: 1.65rem; }
 
 .site-footer { background: #091326; color: #f7faff; }
 .footer-main { display: grid; grid-template-columns: 1.45fr 1fr .9fr 1.25fr; gap: 1.65rem 2rem; padding-block: 3.4rem 2.6rem; }
 .footer-brand p { color: var(--night-muted); margin-top: .95rem; max-width: 17rem; }
-.footer-location { display: flex; align-items: center; gap: .38rem; font-size: .875rem; }
-.footer-location svg { width: 1rem; height: 1rem; flex: none; }
 .footer-main nav h2 { font-size: .9375rem; letter-spacing: 0; margin: .45rem 0 .85rem; }
 .footer-main nav a { display: block; width: fit-content; margin-block: .4rem; color: var(--night-muted); font-size: .9375rem; }
 .footer-end { display: flex; gap: .75rem 2rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid #35435e; padding-block: 1.25rem; color: var(--night-muted); }
@@ -127,11 +126,11 @@ a, button, summary { -webkit-tap-highlight-color: transparent; }
 .prose table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
 .prose th, .prose td { text-align: start; vertical-align: top; border: 1px solid var(--line); padding: .55rem .65rem; }
 .prose th { background: var(--soft); }
-.content-cta { background: var(--soft); padding-block: 2.5rem; }
-.content-cta .shell { display: flex; gap: 1rem 2rem; justify-content: space-between; align-items: center; flex-wrap: wrap; }
-.content-cta h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
-
 .listing-header { margin-bottom: 1.75rem; }
+.featured-case-listing .listing-header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
+.featured-case-listing h2 { max-width: 15ch; margin-top: .55rem; font-size: clamp(2.15rem, 5vw, 4rem); letter-spacing: -.065em; text-wrap: initial; }
+.featured-case-listing img { aspect-ratio: 1.64; }
+.listing-card-cta { display: block; margin-top: .8rem; color: #1d51ba; font-size: .94rem; font-weight: 700; }
 .listing-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.15rem; }
 .listing-card { position: relative; border: 1px solid var(--line); border-radius: 12px; background: white; overflow: hidden; }
 .listing-card:hover, .listing-card:focus-within { border-color: #648fdc; }
@@ -149,9 +148,11 @@ a, button, summary { -webkit-tap-highlight-color: transparent; }
 .contact-grid { display: grid; grid-template-columns: 1.35fr .65fr; align-items: start; gap: 1.5rem; }
 .contact-form, .contact-aside { border: 1px solid var(--line); border-radius: 12px; padding: clamp(1.35rem, 4vw, 2.2rem); }
 .contact-form h2, .contact-aside h2 { font-size: 1.6rem; margin-bottom: .8rem; }
-.contact-form p, .contact-aside p { color: var(--muted); margin-block: .65rem 1rem; }
+.contact-form p { color: var(--muted); margin-block: .65rem 1rem; }
 .contact-aside { background: var(--soft); }
 .contact-aside a, .contact-form p a { color: #174dbd; text-decoration: underline; text-underline-offset: .17em; }
+.contact-aside a { display: block; width: fit-content; }
+.contact-aside a + a { margin-top: .6rem; }
 .contact-fields { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; margin-block: 1.15rem; }
 .contact-fields label { display: grid; gap: .35rem; align-content: start; font-weight: 650; font-size: .9375rem; }
 .contact-fields input, .contact-fields textarea, .contact-fields select { border: 1px solid #99aac3; border-radius: 6px; width: 100%; padding: .6rem .65rem; color: var(--ink); background: white; }

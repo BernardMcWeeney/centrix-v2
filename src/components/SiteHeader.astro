@@ -2,8 +2,8 @@
 import { Icon } from "astro-iconset/components";
 import { sanitizeHref } from "emdash";
 import type { MenuItem } from "emdash";
-import { getServiceGroups, practiceFor } from "../config/services";
-import ServiceMenu from "./ServiceMenu.astro";
+import { assessmentTaxLabel, formattedAssessmentFee } from "../config/assessments";
+import { bookingHref, megaNavigation } from "../config/navigation";
 
 interface Props {
   siteName: string;
@@ -12,93 +12,170 @@ interface Props {
   items?: MenuItem[];
 }
 
-type NavItem = Pick<MenuItem, "label" | "url" | "cssClasses" | "target" | "titleAttr">;
-const { siteName, siteLogo, currentPath, items } = Astro.props;
-const groups = await getServiceGroups();
-const practice = practiceFor(groups, currentPath);
-const defaultItems: NavItem[] = [
-  { label: "Services", url: "/services/" },
-  { label: "Case studies", url: "/case-studies/" },
-  { label: "Insights", url: "/news/" },
-  { label: "About", url: "/about/" },
-  { label: "Talk to Centrix", url: "/contact/", cssClasses: "button" },
-];
-const navItems = items ?? defaultItems;
-const pathFor = (item: NavItem) => item.url.replace(/\/?$/, "/");
-const isButton = (item: NavItem) => item.cssClasses?.split(/\s+/).includes("button");
-const services = navItems.find((item) => pathFor(item) === "/services/");
-const cta = navItems.find(isButton);
-const contact = { href: sanitizeHref(cta?.url) || "/contact/", label: cta?.label || "Talk to Centrix" };
-const nav = navItems.filter((item) => item !== services && !isButton(item));
-const shortcuts = groups
-  .filter((group) => !nav.some((item) => pathFor(item) === group.href))
-  .map(({ navLabel, href }) => ({ label: navLabel, url: href } satisfies NavItem));
-const links: NavItem[] = [...shortcuts, ...nav];
+const { siteName, siteLogo, currentPath, items = [] } = Astro.props;
+const pathOf = (href: string) => href.split(/[?#]/, 1)[0].replace(/\/?$/, "/");
+const activePage = (href: string) => currentPath === pathOf(href) ? "page" : undefined;
+const hasMegaMenu = items.some((item) => pathOf(item.url) === "/solutions/" && item.children.length);
+const menu = hasMegaMenu ? items.filter((item) => item.children.length).flatMap((item) => {
+  const href = sanitizeHref(item.url);
+  if (!href) return [];
+  const fallback = megaNavigation.find((group) => group.href === pathOf(href));
+  const columns = item.children.map((column) => {
+    const links = column.children.length ? column.children : [column];
+    return { label: column.children.length ? column.label : "", links: links.flatMap((entry) => {
+      const url = sanitizeHref(entry.url);
+      return url && !/\/security-reporting\/?(?:[?#].*)?$/.test(url) ? [{ label: entry.label, href: url, target: entry.target }] : [];
+    }) };
+  }).filter((column) => column.links.length);
+  return [{
+    href,
+    label: item.label,
+    overview: fallback?.overview || `Explore ${item.label}`,
+    description: fallback?.description,
+    icon: fallback?.icon,
+    tone: fallback?.tone,
+    columns,
+  }];
+}) : megaNavigation;
+const cta = hasMegaMenu && items.find((item) => item.cssClasses?.split(/\s+/).includes("button"));
+const contactHref = (cta && sanitizeHref(cta.url)) || bookingHref;
+const contactLabel = (cta && cta.label) || "Book an assessment";
 ---
 
 <header class="site-header" data-site-header>
-  <div class="shell nav-shell">
+  <div class="shell nav-shell flex items-center justify-between gap-6">
     <a class="brand" href="/" aria-label={`${siteName} home`}>
-      <img src={siteLogo} height="38" width="38" alt="" />
+      <img src={siteLogo} height="35" width="35" alt="" />
       <span>{siteName}</span>
     </a>
-    <nav class="desktop-nav" aria-label="Main navigation">
-      <details class="services-disclosure" data-nav-disclosure data-top-menu>
-        <summary class:list={["nav-link", (practice || currentPath === "/services/") && "nav-link--active"]}>
-          {services?.label || "Services"} <Icon name="ph:caret-down" aria-hidden="true" />
-        </summary>
-        <ServiceMenu {groups} {currentPath} {contact} />
-      </details>
-      {links.map((item) => (
-        <a class="nav-link" href={sanitizeHref(item.url)} target={item.target} title={item.titleAttr} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} aria-current={currentPath === pathFor(item) ? "page" : undefined}>{item.label}</a>
+    <nav id="main-navigation" class="main-nav" aria-label="Main navigation">
+      {menu.map(({ label, href, overview, description, icon, tone, columns }) => (
+        <details name="centrix-navigation" class="nav-group">
+          <summary class="nav-link" class:list={[(activePage(href) || columns.some((column) => column.links.some((link) => activePage(link.href)))) && "nav-current"]}>
+            {label}<Icon name="ph:caret-down" aria-hidden="true" />
+          </summary>
+          <div class="mega-panel">
+            <div class="mega-layout grid gap-6">
+              <div class="mega-intro" data-practice={tone}>
+                {icon && <span class="practice-icon"><Icon name={icon} aria-hidden="true" /></span>}
+                <p class="mega-heading">{label}</p>
+                {description && <p>{description}</p>}
+                {href === "/audits/" && <p class="mega-fee">{formattedAssessmentFee} <span>per standard assessment, {assessmentTaxLabel}</span></p>}
+                <a class="text-link" {href} aria-current={activePage(href)}>{overview}</a>
+              </div>
+              <div class="mega-columns grid">
+                {columns.map(({ label: heading, links }) => (
+                  <div class="mega-column">
+                    {heading && <p class="mega-column-title">{heading}</p>}
+                    <ul>
+                      {links.map(({ label: linkLabel, href: url, target }) => (
+                        <li><a href={url} {target} rel={target === "_blank" ? "noopener noreferrer" : undefined} aria-current={activePage(url)}>{linkLabel}</a></li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </details>
       ))}
+      <a class="button button--primary mobile-book" href={contactHref}>{contactLabel}</a>
+      {Astro.locals.user && <a class="admin-link mobile-book" href="/_emdash/admin">Admin</a>}
     </nav>
-    <div class="nav-actions">
-      {Astro.locals.user && <a class="admin-link" href="/_emdash/admin">Admin</a>}
-      <a class="button button--nav" href={contact.href} target={cta?.target} rel={cta?.target === "_blank" ? "noopener noreferrer" : undefined}>{contact.label}</a>
-      <details class="mobile-nav" data-nav-disclosure data-top-menu>
-        <summary aria-label="Site menu">
-          <Icon name="ph:list" class="menu-open" aria-hidden="true" />
-          <Icon name="ph:x" class="menu-close" aria-hidden="true" />
-        </summary>
-        <nav class="mobile-panel" aria-label="Mobile navigation">
-          <details class="services-disclosure" data-nav-disclosure>
-            <summary class="nav-link">{services?.label || "Services"} <Icon name="ph:caret-down" aria-hidden="true" /></summary>
-            <ServiceMenu {groups} {currentPath} {contact} mobile />
-          </details>
-          {links.map((item) => (
-            <a class="nav-link" href={sanitizeHref(item.url)} target={item.target} title={item.titleAttr} rel={item.target === "_blank" ? "noopener noreferrer" : undefined} aria-current={currentPath === pathFor(item) ? "page" : undefined}>{item.label}</a>
-          ))}
-          <a class="nav-link" href={contact.href} aria-current={currentPath === contact.href ? "page" : undefined}>{contact.label}</a>
-          {Astro.locals.user && <a class="nav-link" href="/_emdash/admin">Admin</a>}
-        </nav>
-      </details>
+    <div class="nav-actions flex items-center gap-3">
+      {Astro.locals.user && <a class="admin-link desktop-admin" href="/_emdash/admin">Admin</a>}
+      <a class="button button--nav" href={contactHref}>{contactLabel}</a>
+      <button class="nav-toggle" type="button" aria-label="Site menu" aria-controls="main-navigation" aria-expanded="false" data-nav-toggle>
+        <Icon name="ph:list" class="menu-open" aria-hidden="true" />
+        <Icon name="ph:x" class="menu-close" aria-hidden="true" />
+      </button>
     </div>
   </div>
 </header>
 
 <script>
-  const header = document.querySelector("[data-site-header]");
-  if (header) {
-    const topMenus = header.querySelectorAll<HTMLDetailsElement>("[data-top-menu]");
+  const header = document.querySelector<HTMLElement>("[data-site-header]");
+  const nav = header?.querySelector<HTMLElement>(".main-nav");
+  const toggle = header?.querySelector<HTMLButtonElement>("[data-nav-toggle]");
+  if (header && nav && toggle) {
+    const groups = nav.querySelectorAll<HTMLDetailsElement>(".nav-group");
+    const mobile = matchMedia("(max-width: 1180px)");
+    const hoverPointer = matchMedia("(hover: hover) and (pointer: fine)");
+    let hoverGroup: HTMLDetailsElement | undefined;
+    let openTimer: number | undefined;
+    let closeTimer: number | undefined;
 
-    const closeOutside = (event: Event) => {
-      if (!(event.target instanceof Node)) return;
-      for (const menu of topMenus) {
-        if (menu.open && !menu.contains(event.target)) menu.open = false;
-      }
+    function clearHover() {
+      window.clearTimeout(openTimer);
+      window.clearTimeout(closeTimer);
+      hoverGroup = undefined;
+    }
+
+    const closeGroups = () => {
+      clearHover();
+      groups.forEach((group) => { group.open = false; });
     };
-    document.addEventListener("click", closeOutside);
-    document.addEventListener("focusin", closeOutside);
+    const setMobileOpen = (open: boolean) => {
+      nav.toggleAttribute("data-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      if (!open) closeGroups();
+    };
 
+    toggle.addEventListener("click", () => {
+      const open = !nav.hasAttribute("data-open");
+      setMobileOpen(open);
+      if (open) nav.querySelector("summary")?.focus();
+    });
+    mobile.addEventListener("change", () => setMobileOpen(false));
+
+    for (const group of groups) {
+      group.addEventListener("pointerenter", (event) => {
+        if (mobile.matches || !hoverPointer.matches || event.pointerType !== "mouse") return;
+        window.clearTimeout(openTimer);
+        window.clearTimeout(closeTimer);
+        if (group.open) return;
+        openTimer = window.setTimeout(() => {
+          const openPanel = nav.querySelector(".nav-group[open] .mega-panel");
+          if (openPanel?.contains(document.activeElement)) return;
+          group.open = true;
+          hoverGroup = group;
+        }, 85);
+      });
+      group.addEventListener("pointerleave", () => {
+        window.clearTimeout(openTimer);
+        if (hoverGroup !== group) return;
+        closeTimer = window.setTimeout(() => {
+          if (!group.contains(document.activeElement)) {
+            group.open = false;
+            hoverGroup = undefined;
+          }
+        }, 175);
+      });
+    }
+
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Node && !header.contains(event.target)) setMobileOpen(false);
+    });
+    document.addEventListener("focusin", (event) => {
+      if (!(event.target instanceof Node)) return;
+      if (!header.contains(event.target)) setMobileOpen(false);
+      if (!mobile.matches) {
+        groups.forEach((group) => {
+          if (!group.contains(event.target as Node)) group.open = false;
+        });
+      }
+    });
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
-      const focused = document.activeElement?.closest<HTMLDetailsElement>("[data-nav-disclosure][open]");
-      const menu = focused ?? Array.from(topMenus).find((item) => item.open && item.getClientRects().length);
-      if (!menu) return;
-      event.preventDefault();
-      menu.open = false;
-      menu.querySelector<HTMLElement>(":scope > summary")?.focus();
+      clearHover();
+      const group = nav.querySelector<HTMLDetailsElement>(".nav-group[open]");
+      if (group) {
+        group.open = false;
+        group.querySelector("summary")?.focus();
+      } else if (nav.hasAttribute("data-open")) {
+        setMobileOpen(false);
+        toggle.focus();
+      }
     });
   }
 </script>
